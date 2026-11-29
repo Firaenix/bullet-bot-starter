@@ -15,8 +15,10 @@ write your own strategies for it.
 1. **Click Start with Claude**, then **Add**.
 2. **Click Connect** and sign in with your Solana wallet. Your bot starts on its own server.
 3. **Open a new chat** and say: *Set up my Bullet bot*.
+4. **Pick a strategy** from the ones Claude offers.
+5. **Approve it** with your wallet. It starts on paper: real prices, no money.
 
-Claude starts you on paper: real prices, no money. Going live is always your wallet's signature.
+Hosted bots are invite-only for now. Going live is always your wallet's signature.
 
 ### Or run it yourself
 
