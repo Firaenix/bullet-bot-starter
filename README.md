@@ -10,15 +10,13 @@ write your own strategies for it.
 [![Start with Claude][start-badge]][start]
 
 [start-badge]: https://img.shields.io/badge/Start%20with-Claude-D97757?logo=claude&logoColor=white
-[start]: https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Bullet%20Bot&connectorUrl=https%3A%2F%2Fmcp.bullet.xyz%2Fmcp
+[start]: https://mcp.bullet.xyz/
 
-1. **Click Start with Claude**, then **Add**.
-2. **Click Connect** and sign in with your Solana wallet. Your bot starts on its own server.
-3. **Open a new chat** and say: *Set up my Bullet bot*.
-4. **Pick a strategy** from the ones Claude offers.
-5. **Approve it** with your wallet. It starts on paper: real prices, no money.
+1. **Click Start with Claude**, then **Add to Claude**.
+2. **Click Connect** and sign in with your Solana wallet. Your bot starts paper trading right away.
+3. **Click Start a chat** and send the message it fills in.
 
-Hosted bots are invite-only for now. Going live is always your wallet's signature.
+Hosted bots are invite-only for now ([request access](https://app.bullet.xyz/trade?r=AGENTS)). Going live is always your wallet's signature.
 
 ### Or run it yourself
 
