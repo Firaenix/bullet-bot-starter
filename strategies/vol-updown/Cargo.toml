@@ -1,0 +1,27 @@
+[package]
+license.workspace = true
+name = "bb-strategy-vol-updown"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "vol-updown: short Up/Down windows on a perp, priced by a HAR volatility forecast"
+
+[lints]
+workspace = true
+
+[lib]
+# cdylib: the wasm32-wasip2 component; rlib: native tests.
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+bb-strategy-sdk = { workspace = true }
+bb-strategy-support = { workspace = true }
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+
+[dev-dependencies]
+bb-strategy-sdk = { workspace = true, features = ["testing"] }

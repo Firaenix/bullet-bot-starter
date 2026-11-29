@@ -20,7 +20,8 @@ just ci              # fmt, clippy -D warnings, tests, build
   an edit of a released one.
 - `support/`: small pure helpers the built-ins share (client ids, inventory tracker, IOC price cap, close price,
   funding math).
-- `strategies/<name>/`: one crate each. `ladder` and `sma` are example plugins. `grid`, `rsi-momentum`,
+- `strategies/<name>/`: one crate each. `ladder` and `sma` are example plugins; `vol-updown` (short Up/Down windows on a
+  HAR volatility forecast) is a plugin too. `grid`, `rsi-momentum`,
   `avellaneda-stoikov`, `funding-arb` and `simple-funding` are the bot's own built-ins: it imports them as git
   dependencies and runs them natively; they also build for `wasm32-wasip2`, but are not plugins yet. `parity/`: the
   recorded calls of the built-ins (grid, rsi-momentum) and their replay. Keep them green; a change that makes a

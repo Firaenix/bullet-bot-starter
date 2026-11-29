@@ -139,6 +139,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bb-strategy-vol-updown"
+version = "0.1.0"
+dependencies = [
+ "bb-strategy-sdk",
+ "bb-strategy-support",
+ "rust_decimal",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
