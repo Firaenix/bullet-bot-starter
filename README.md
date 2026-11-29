@@ -5,7 +5,22 @@ write your own strategies for it.
 
 ## 1. Get your bot
 
-### Deploy to Render
+### Start with Claude (we host it)
+
+[![Start with Claude][start-badge]][start]
+
+[start-badge]: https://img.shields.io/badge/Start%20with-Claude-D97757?logo=claude&logoColor=white
+[start]: https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Bullet%20Bot&connectorUrl=https%3A%2F%2Fmcp.bullet.xyz%2Fmcp
+
+1. **Click Start with Claude**, then **Add**.
+2. **Click Connect** and sign in with your Solana wallet. Your bot starts on its own server.
+3. **Open a new chat** and say: *Set up my Bullet bot*.
+
+Claude starts you on paper: real prices, no money. Going live is always your wallet's signature.
+
+### Or run it yourself
+
+#### Deploy to Render
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)][render-deploy]
 
@@ -18,7 +33,7 @@ write your own strategies for it.
 
 Keep the claim link private. Connect Claude from your bot’s page if you want to manage it from chat.
 
-### Or deploy directly on Railway
+#### Or deploy directly on Railway
 
 **Set Singapore before you deploy.** The template uses your workspace’s preferred region.
 
