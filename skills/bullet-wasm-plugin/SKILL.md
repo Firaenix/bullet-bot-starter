@@ -137,8 +137,9 @@ A plugin someone published at a public link (a shared, ready-made strategy) inst
 
 ## 6. Start it on paper
 
-Find it with the `plugins` tool, then switch with `propose_change` and `apply_change`: the
-strategy is `plugin:<name>@<sha256>`. Check what it needs with `describe` or `strategies` first.
+Find it with the `plugins` tool. The strategy is `plugin:<name>@<sha256>`. No strategy runs yet
+(a new bot): start it with `create_instance` {strategy: "plugin:<name>@<sha256>"}. One runs
+already: switch it with `propose_change` and `apply_change`. Check what it needs with `describe` or `strategies` first.
 Settings must have the right types or the instance crashes:
 
 - numbers as numbers (`10`, `0.5`), not strings;
