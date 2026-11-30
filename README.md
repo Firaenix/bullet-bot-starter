@@ -13,8 +13,9 @@ write your own strategies for it.
 [start]: https://mcp.bullet.xyz/
 
 1. **Click Start with Claude**, then **Add to Claude**.
-2. **Click Connect** and sign in with your Solana wallet. Your bot starts paper trading right away.
+2. **Click Connect** and sign in with your Solana wallet.
 3. **Click Open Claude Code** and send the message it fills in.
+4. **Pick a strategy** from the choices Claude shows, or build your own. It starts on paper: real prices, no money.
 
 Hosted bots are invite-only for now ([request access](https://app.bullet.xyz/trade?r=AGENTS)). Going live is always your wallet's signature.
 
