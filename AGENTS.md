@@ -21,9 +21,9 @@ just ci              # fmt, clippy -D warnings, tests, build
 - `support/`: small pure helpers the built-ins share (client ids, inventory tracker, IOC price cap, close price,
   funding math).
 - `strategies/<name>/`: one crate each. `ladder` and `sma` are example plugins. `grid`, `rsi-momentum`,
-  `avellaneda-stoikov`, `funding-arb` and `simple-funding` are the bot's own built-ins: it imports them as git
-  dependencies and runs them natively; they also build for `wasm32-wasip2`, but are not plugins yet. `parity/`: the
-  recorded calls of the built-ins (grid, rsi-momentum) and their replay. Keep them green; a change that makes a
+  `simple-mm` (the market maker), `avellaneda-stoikov`, `funding-arb` and `simple-funding` are the bot's own
+  built-ins: it imports them as git dependencies and runs them natively; they also build for `wasm32-wasip2`, but
+  are not plugins yet. `parity/`: the recorded calls of the built-ins (grid, rsi-momentum) and their replay. Keep them green; a change that makes a
   fixture differ is a change in behaviour: say so in that strategy's `AGENTS.md`.
 - `docs/`: [making](docs/MAKE-A-STRATEGY.md) and [installing](docs/INSTALL.md) a strategy, the
   [SDK cheat sheet](docs/SDK.md),
@@ -47,7 +47,7 @@ just ci              # fmt, clippy -D warnings, tests, build
 - At most 64 intents a call; cancel only its own orders; never `Shutdown` (the bot faults it).
 - A strategy only names its settings; the bot decides where they live: `[instances.<id>.plugins.<name>]` on the bot,
   changed live at `plugins.<name>.<setting>` on an instance. Any name is fine (`max_position` too): the bot never
-  reads one as its own limit. Only `legs.<leg>.symbols` for a leg it declares is the bot's.
+  reads one as its own limit. Only `exchanges.<venue>.markets` for an exchange it declares is the bot's.
 
 ## Money safety
 
