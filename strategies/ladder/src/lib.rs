@@ -294,6 +294,7 @@ impl Describe for Ladder {
             ],
             settings_schema: schemars::schema_for!(LadderSettings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
+            signals: Vec::new(),
         }
     }
 }
@@ -380,7 +381,8 @@ impl StrategyAdapter for Ladder {
             | Event::Persisted { .. }
             | Event::Closed { .. }
             | Event::Failed { .. }
-            | Event::MarketView(_) => Vec::new(),
+            | Event::MarketView(_)
+            | Event::Signal(_) => Vec::new(),
         };
         self.note_time(view.now_ms);
         intents

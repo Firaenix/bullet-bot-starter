@@ -19,7 +19,7 @@ fn the_limits_in_force_show_a_notional_cap_only_when_there_is_one() {
 #[test]
 fn the_sole_market_is_the_one_market_on_its_venue() {
     let view = |exchanges: &[ExchangeView]| -> Option<String> {
-        let view = View { now_ms: 0, exchanges, limits: None, stop: None };
+        let view = View { now_ms: 0, exchanges, signals: &[], limits: None, stop: None };
         view.sole_market("bullet").map(|m| m.symbol.clone())
     };
     let one = ExchangeView::new("bullet", vec![MarketView::new("BTC-USD")]);
@@ -31,4 +31,24 @@ fn the_sole_market_is_the_one_market_on_its_venue() {
     assert_eq!(view(&[two]), None);
     assert_eq!(view(&[none]), None);
     assert_eq!(view(&[elsewhere]), None);
+}
+
+/// A strategy reads a declared signal by name; one with no value yet is absent.
+#[test]
+fn a_signal_is_read_by_name_and_absent_until_it_has_a_value() {
+    let value = |name: &str, stale| SignalValue {
+        name: name.into(),
+        value: Decimal::TEN,
+        event_at_ms: 1,
+        observed_at_ms: 2,
+        stale,
+    };
+    let signals = [value("cpi", false), value("fomc_rate", true)];
+    let view = View { now_ms: 0, exchanges: &[], signals: &signals, limits: None, stop: None };
+    let cases = [("cpi", Some(false)), ("fomc_rate", Some(true)), ("payrolls", None), ("", None)];
+    for (name, stale) in cases {
+        assert_eq!(view.signal(name).map(|s| s.stale), stale, "{name}");
+    }
+    let none = View { signals: &[], ..view };
+    assert_eq!(none.signal("cpi"), None);
 }

@@ -4,6 +4,7 @@
 use rust_decimal::Decimal;
 
 use crate::host::exchanges::BULLET;
+use crate::host::signals::{self, SignalNeed};
 pub use crate::param_spec::{Loosening, Range, Tier};
 
 /// How a strategy describes itself; `describe` must not depend on settings (it runs before
@@ -76,10 +77,15 @@ pub struct Descriptor {
     /// The exchanges it trades, one per venue, [`BULLET`] among them: the host refuses to start it
     /// unless each is set up, and refuses a descriptor without Bullet ([`Self::check`]).
     pub exchanges: Vec<ExchangeNeed>,
+    /// The signals it reads (outside data, as numbers in [`View::signals`](crate::View)); empty for
+    /// most strategies. At most [`MAX_SIGNALS`](crate::MAX_SIGNALS), each named once
+    /// ([`Self::check`]).
+    pub signals: Vec<SignalNeed>,
 }
 
 impl Descriptor {
-    /// Whether the host may run it: it trades Bullet and names each venue once.
+    /// Whether the host may run it: it trades Bullet, names each venue once, and declares its
+    /// signals within their rules.
     ///
     /// # Errors
     /// What is wrong, in words.
@@ -93,7 +99,7 @@ impl Descriptor {
                 return Err(format!("the exchange {venue} is listed twice"));
             }
         }
-        Ok(())
+        signals::check(&self.signals)
     }
 }
 

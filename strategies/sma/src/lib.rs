@@ -152,6 +152,7 @@ impl Describe for Sma {
             ],
             settings_schema: schemars::schema_for!(SmaSettings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
+            signals: Vec::new(),
         }
     }
 }

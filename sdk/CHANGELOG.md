@@ -22,10 +22,15 @@ plugins built with 0.6 do not load on it, and plugins built with 0.7 need a bot 
   `LegNeed` and `TRADE_LEG` are gone.
 - The owner page's `profile::ExchangeNeed` is now `ExchangeRole`.
 - `testing::Market` holds `exchanges` (`testing::exchange`, `testing::market`); `fill_on(exchange, order)`.
+- Signals (outside data, as numbers): `Descriptor::signals` (`SignalNeed::new(name, max_age_secs)`; names of
+  1-64 `a-z`, `0-9`, `_`, each once, at most `MAX_SIGNALS` (32), or `Descriptor::check` refuses it),
+  `View::signals: &[SignalValue]` (`name`, `value`, `event_at_ms`, `observed_at_ms`, `stale`) with
+  `view.signal(name)`, and `Event::Signal(name)`. The world carries them as `descriptor.signals`,
+  `view.signals` and `event::signal`.
 
 **Added**
 - `View::sole_market(venue)`: the one market declared on an exchange.
-- `testing`: `Market::bullet_mut`, `main_mut`, `set_book`, and `on_bullet(symbol, event)`.
+- `testing`: `Market::bullet_mut`, `main_mut`, `set_book`, and `on_bullet(symbol, event)`; `Market::signals`.
 
 ## 0.6.0
 

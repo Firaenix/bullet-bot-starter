@@ -39,6 +39,7 @@ pub use host::calls::{Answer, CallError, Cause, ReadQuery, VenueCall};
 pub use host::capability::{Alert, CloseReport, LimitsUpdate, Persist, ReferencePrice};
 pub use host::control::{ControlCmd, ControlReply, LimitChanges, SettingChanges};
 pub use host::exchanges::{BULLET, ExchangeView, MarketView};
+pub use host::signals::{MAX_SIGNAL_NAME, MAX_SIGNALS, SignalNeed, SignalValue};
 pub use rust_decimal::{Decimal, RoundingStrategy};
 pub use strategy::adapter::{
     Event, ExchangeIntent, FieldValue, FromSettings, Intent, LimitsInForce, MarketEvent,

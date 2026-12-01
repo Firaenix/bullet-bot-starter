@@ -15,6 +15,7 @@ use crate::host::calls::{Answer, CallError, VenueCall};
 use crate::host::capability::{Alert, CloseReport, LimitsUpdate, Persist, ReferencePrice};
 use crate::host::control::{ControlCmd, ControlReply};
 use crate::host::exchanges::{ExchangeView, MarketView};
+use crate::host::signals::SignalValue;
 use crate::stops::StopReason;
 use crate::strategy::twin::{TwinAdapter, TwinSpec};
 use crate::targets::Target;
@@ -240,6 +241,10 @@ pub struct View<'a> {
     /// Every exchange the strategy declared ([`ExchangeNeed`](crate::ExchangeNeed)), one per venue;
     /// [`BULLET`](crate::BULLET) is always one of them.
     pub exchanges: &'a [ExchangeView],
+    /// The latest value of each signal the strategy declared
+    /// ([`Descriptor::signals`](crate::Descriptor)), in declaration order; a name with no value yet
+    /// is absent. Empty for a strategy that declares none.
+    pub signals: &'a [SignalValue],
     /// The hard limits the host holds the order path to (native only; `None` for a plugin), live:
     /// a paper run leaves it `None`, so a paper cap nobody chose refuses no plan.
     pub limits: Option<LimitsInForce>,
@@ -269,6 +274,13 @@ impl View<'_> {
             [market] => Some(market),
             _ => None,
         }
+    }
+
+    /// The latest value of the signal `name`; `None` when it has none yet or was not declared.
+    /// Check [`SignalValue::stale`] before acting on it.
+    #[must_use]
+    pub fn signal(&self, name: &str) -> Option<&SignalValue> {
+        self.signals.iter().find(|s| s.name == name)
     }
 }
 
@@ -369,6 +381,8 @@ pub enum Event {
     /// interest, the position on each exchange, equity, the knobs the strategy decides within). Answer it with
     /// [`Intent::Targets`]. Only a host that owns a funding executor delivers it.
     MarketView(crate::targets::MarketView),
+    /// The signal with this name has a new value; it is in [`View::signals`].
+    Signal(String),
 }
 
 impl Event {
@@ -388,6 +402,7 @@ impl Event {
             | Self::Unknown { .. }
             | Self::Answer { .. } => "done",
             Self::MarketView(_) => "market_view",
+            Self::Signal(_) => "signal",
         }
     }
 }

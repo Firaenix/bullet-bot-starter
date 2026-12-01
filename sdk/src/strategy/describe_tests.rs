@@ -68,6 +68,7 @@ fn a_strategy_needs_only_the_resync_unless_it_says_more() {
                 settings: Vec::new(),
                 settings_schema: schemars::Schema::default(),
                 exchanges: vec![ExchangeNeed::new(BULLET)],
+                signals: Vec::new(),
             }
         }
     }
@@ -94,6 +95,7 @@ fn a_descriptor_must_trade_bullet_and_name_each_venue_once() {
             settings: Vec::new(),
             settings_schema: schemars::Schema::default(),
             exchanges: venues.iter().map(|v| ExchangeNeed::new(v)).collect(),
+            signals: Vec::new(),
         };
         match (descriptor.check(), refused) {
             (Ok(()), None) => {}
@@ -101,4 +103,19 @@ fn a_descriptor_must_trade_bullet_and_name_each_venue_once() {
             (got, want) => panic!("{venues:?}: {got:?}, wanted refusal {want:?}"),
         }
     }
+}
+
+/// The host refuses a descriptor whose signals break their rules (the rules: `host::signals`).
+#[test]
+fn a_descriptor_declares_its_signals_within_their_rules() {
+    let with = |names: &[&str]| Descriptor {
+        summary: String::new(),
+        settings: Vec::new(),
+        settings_schema: schemars::Schema::default(),
+        exchanges: vec![ExchangeNeed::new(BULLET)],
+        signals: names.iter().map(|n| SignalNeed::new(n, 60)).collect(),
+    };
+    assert_eq!(with(&["cpi", "fomc_rate"]).check(), Ok(()));
+    assert!(with(&["CPI"]).check().is_err());
+    assert!(with(&["cpi", "cpi"]).check().is_err());
 }

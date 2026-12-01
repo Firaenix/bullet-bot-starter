@@ -315,11 +315,12 @@ impl StrategyAdapter for MarketMaker {
             }
             Event::Control { id, cmd } => self.on_control(*id, cmd, view),
             Event::Closed { id, report } => self.on_closed(*id, report),
-            // Another market is not its own; it asks nothing it waits on.
+            // Another market is not its own; it asks nothing it waits on and reads no signal.
             Event::Market { .. }
             | Event::Persisted { .. }
             | Event::Answer { .. }
-            | Event::MarketView(_) => Vec::new(),
+            | Event::MarketView(_)
+            | Event::Signal(_) => Vec::new(),
         };
         self.seen(view);
         intents

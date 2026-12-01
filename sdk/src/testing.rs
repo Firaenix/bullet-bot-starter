@@ -68,6 +68,8 @@ pub fn exchange(venue: &str, markets: Vec<MarketView>) -> ExchangeView {
 pub struct Market {
     pub now_ms: u64,
     pub exchanges: Vec<ExchangeView>,
+    /// The signals' latest values ([`View::signals`]); none by default.
+    pub signals: Vec<crate::SignalValue>,
     pub limits: Option<crate::LimitsInForce>,
     pub stop: Option<crate::stops::StopReason>,
 }
@@ -119,6 +121,7 @@ impl Market {
         View {
             now_ms: self.now_ms,
             exchanges,
+            signals: &self.signals,
             limits: self.limits.clone(),
             stop: self.stop.as_ref(),
         }

@@ -17,7 +17,9 @@
 /// replaced the one main market and its legs with exchanges: the view holds every exchange the strategy
 /// trades (`exchange-view`, Bullet always one of them), each with its markets (`market-view`); an order
 /// intent names its exchange (`intent::on`), a market event its exchange and symbol (`event::market`),
-/// a request its exchange, and `descriptor.exchanges` replaced `descriptor.legs`.
+/// a request its exchange, and `descriptor.exchanges` replaced `descriptor.legs`. It also added
+/// signals, outside data the strategy declares (`descriptor.signals`) and reads as numbers
+/// (`view.signals`, `event::signal`); a strategy never fetches them.
 package bb:strategy@0.6.0;
 
 /// The strategy: StrategyAdapter's calls, plus `init` (build it from its settings), with the data the
@@ -219,12 +221,29 @@ interface adapter {
         read-started-ms: option<u64>,
     }
 
+    /// The latest value of one signal the strategy declared: outside data (a release, a filing, a
+    /// score), always a number.
+    record signal-value {
+        /// The declared name.
+        name: string,
+        value: decimal,
+        /// When it happened at the source (unix ms).
+        event-at-ms: u64,
+        /// When the bot received it (the bot's clock, ms).
+        observed-at-ms: u64,
+        /// Nothing new came within the `max-age-secs` the strategy declared for it.
+        stale: bool,
+    }
+
     /// What the host shows the strategy on every call.
     record view {
         /// The bot's clock, Unix milliseconds.
         now-ms: u64,
         /// Every exchange the strategy declared, one per venue; `bullet` is always one of them.
         exchanges: list<exchange-view>,
+        /// The latest value of each signal the strategy declared, in declaration order; a name with
+        /// no value yet is absent.
+        signals: list<signal-value>,
     }
 
     /// An intent on one exchange: an exchange holds no exchange and makes no request (a request
@@ -370,6 +389,8 @@ interface adapter {
         outcome(outcome),
         answer(answer),
         unknown(unknown),
+        /// The named signal has a new value; it is in the view's `signals`.
+        signal(string),
     }
 
     /// What the paper report needs from a strategy that quotes.
@@ -466,6 +487,14 @@ interface adapter {
         venue: string,
     }
 
+    /// A signal the strategy reads: the owner maps the name to a source in the bot's config.
+    /// A name is 1 to 64 characters of `a-z`, `0-9` and `_`; at most 32, each once.
+    record signal-need {
+        name: string,
+        /// With nothing new for this long, the value shows as stale.
+        max-age-secs: u64,
+    }
+
     /// What the component is, read from its bytes before anything runs.
     record descriptor {
         name: string,
@@ -477,6 +506,8 @@ interface adapter {
         settings-schema: string,
         /// One per venue; `bullet` must be one of them, or the host refuses the component.
         exchanges: list<exchange-need>,
+        /// The signals it reads; none for most strategies.
+        signals: list<signal-need>,
     }
 
     /// A candle's length.

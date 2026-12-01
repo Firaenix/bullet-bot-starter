@@ -176,6 +176,17 @@ pub(crate) fn view(view: &View<'_>) -> w::View {
     w::View {
         now_ms: view.now_ms,
         exchanges: view.exchanges.iter().map(exchange_view_to_wire).collect(),
+        signals: view
+            .signals
+            .iter()
+            .map(|s| w::SignalValue {
+                name: s.name.clone(),
+                value: dec(s.value),
+                event_at_ms: s.event_at_ms,
+                observed_at_ms: s.observed_at_ms,
+                stale: s.stale,
+            })
+            .collect(),
     }
 }
 
@@ -202,6 +213,7 @@ pub(crate) fn event(event: &Event) -> Option<w::Event> {
         Event::Unknown { intent, error } => {
             w::Event::Unknown(w::Unknown { intent: echo(intent), error: error.clone() })
         }
+        Event::Signal(name) => w::Event::Signal(name.clone()),
         Event::Reference(_)
         | Event::Control { .. }
         | Event::Persisted { .. }

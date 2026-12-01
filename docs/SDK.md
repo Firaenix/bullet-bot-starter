@@ -1,7 +1,7 @@
 # SDK cheat sheet
 
 Everything a strategy touches, on one page. The source is `sdk/src/` (`strategy/adapter.rs`, `types.rs`,
-`host/calls.rs`, `host/exchanges.rs`, `history/`, `strategy/describe.rs`, `testing.rs`); the template
+`host/calls.rs`, `host/exchanges.rs`, `host/signals.rs`, `history/`, `strategy/describe.rs`, `testing.rs`); the template
 (`templates/strategy/`) uses most of it.
 
 Agents: clone the repo first (`git clone https://github.com/<owner>/bullet-bot-starter`, the
@@ -27,6 +27,7 @@ the checkout, not file by file over the web.
 |---|---|
 | `now_ms` | The bot's clock (Unix ms). The only clock a strategy has. |
 | `exchanges` | One `ExchangeView` per venue the strategy declared, Bullet always among them. `view.exchange(venue)`, `view.market(venue, symbol)`; `view.sole_market(venue)` is the one market declared there (a strategy with no symbol setting trades Bullet's). |
+| `signals` | The latest value of each signal you declared (below), in declaration order; `view.signal(name)` finds one. |
 | `limits`, `stop` | The bot's built-ins only (`None` for a plugin): the hard limits the bot holds the orders to (live), and its own stop, typed (what `path_stop` says in words). |
 
 An `ExchangeView` (`BULLET` is `"bullet"`):
@@ -64,6 +65,7 @@ A `MarketView`:
 | `Outcome { intent, result }` | The answer to one of your intents: `result.success`, `result.error`, `result.order_id` (`None`: not known yet). |
 | `Unknown { intent, error }` | The call for a place or amend failed after it may have reached the venue: the order may rest or have filled. |
 | `Answer { id, reply }` | The one answer to your `Request` with that `id`. |
+| `Signal(name)` | The signal `name` has a new value: it is in `view.signal(name)`. |
 
 The bot's built-in strategies run on the same trait and also get `Reference`, `Control`, `Persisted`,
 `Closed` and `Failed`; a plugin is never sent them (match them with `_ => Vec::new()`).
@@ -122,6 +124,21 @@ At most 64 intents a call.
 descriptor without it). `Tier::Limit` with `Loosening::Up` means
 raising it needs the owner's signature. Name settings as you like: the bot never reads one as its
 own limit (only a built-in names the bot limit a setting sets, with `Setting::caps`).
+
+## Signals
+
+Outside data (a CPI print, a filing count, a score) as numbers. The owner maps each name to a source in the
+bot's config; a strategy never fetches.
+
+1. Declare it in `describe()`: `signals: vec![SignalNeed::new("cpi", 40 * 86_400)]` (the name, then the most
+   seconds without a new value before it is stale).
+2. Read it: `view.signal("cpi")` is the latest `SignalValue` (`value`, `event_at_ms` at the source,
+   `observed_at_ms` on the bot's clock, `stale`), or `None` before the first value.
+3. Check `stale` before acting on `value`.
+4. React to `Event::Signal(name)` if you want to act as soon as a value comes.
+
+Names are 1-64 characters of `a-z`, `0-9` and `_`, each once, at most 32 (`Descriptor::check`). Most
+strategies declare none (`signals: Vec::new()`).
 
 ## Past candles
 

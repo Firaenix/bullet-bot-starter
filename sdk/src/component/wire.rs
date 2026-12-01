@@ -6,6 +6,7 @@ use rust_decimal::Decimal;
 pub use crate::__bindings::exports::bb::strategy::adapter as w;
 use crate::decimal::{self, BadDecimal, WireDecimal};
 use crate::host::exchanges::ExchangeView;
+use crate::host::signals::SignalValue;
 use crate::strategy::adapter::{Event, FieldValue, Intent, MarketFacts, ReportField, View};
 use crate::types::{
     AmendOrder, CancelOrder, NewOrder, Order, OrderBook, OrderResult, OrderStatus, OrderType,
@@ -256,6 +257,17 @@ pub(crate) fn event_from_wire(value: w::Event) -> Result<Event, BadDecimal> {
         w::Event::Unknown(u) => {
             Event::Unknown { intent: intent_from_wire(u.intent)?, error: u.error }
         }
+        w::Event::Signal(name) => Event::Signal(name),
+    })
+}
+
+fn signal_value(s: &w::SignalValue) -> Result<SignalValue, BadDecimal> {
+    Ok(SignalValue {
+        name: s.name.clone(),
+        value: undec(s.value)?,
+        event_at_ms: s.event_at_ms,
+        observed_at_ms: s.observed_at_ms,
+        stale: s.stale,
     })
 }
 
@@ -264,6 +276,7 @@ pub(crate) fn event_from_wire(value: w::Event) -> Result<Event, BadDecimal> {
 pub(crate) struct OwnedView {
     now_ms: u64,
     exchanges: Vec<ExchangeView>,
+    signals: Vec<SignalValue>,
 }
 
 impl OwnedView {
@@ -275,11 +288,18 @@ impl OwnedView {
                 .iter()
                 .map(calls::exchange_view)
                 .collect::<Result<_, _>>()?,
+            signals: value.signals.iter().map(signal_value).collect::<Result<_, _>>()?,
         })
     }
 
     pub(crate) fn view(&self) -> View<'_> {
-        View { now_ms: self.now_ms, exchanges: &self.exchanges, limits: None, stop: None }
+        View {
+            now_ms: self.now_ms,
+            exchanges: &self.exchanges,
+            signals: &self.signals,
+            limits: None,
+            stop: None,
+        }
     }
 }
 
@@ -333,5 +353,10 @@ pub(crate) fn descriptor_to_wire(
         settings_schema: serde_json::to_string(&d.settings_schema)
             .unwrap_or_else(|_| "true".into()),
         exchanges: d.exchanges.into_iter().map(|e| w::ExchangeNeed { venue: e.venue }).collect(),
+        signals: d
+            .signals
+            .into_iter()
+            .map(|s| w::SignalNeed { name: s.name, max_age_secs: s.max_age_secs })
+            .collect(),
     }
 }

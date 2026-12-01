@@ -244,6 +244,20 @@ fn a_small_drift_keeps_the_quotes_and_a_large_one_amends_both() {
     assert_eq!(r.slot(Side::Buy).unwrap().price, d("99.9999"));
 }
 
+/// The market maker reads no signal: one arriving sends nothing and moves no quote, even past
+/// its cadence on a moved book (only a book or a tick refreshes).
+#[test]
+fn a_signal_sends_nothing_and_keeps_the_quotes() {
+    let mut r = Rig::new(&json!({}));
+    let sent = r.book("99", "101");
+    r.take(&sent);
+    r.wait(2_000);
+    r.m.set_book(Some(bb_strategy_sdk::testing::book("98", "100", "10")));
+    assert!(r.send(&Event::Signal("cpi".into())).is_empty());
+    assert_eq!(r.slot(Side::Buy).unwrap().price, d("99.900"));
+    assert_eq!(r.slot(Side::Sell).unwrap().price, d("100.100"));
+}
+
 /// A refresh waits `refresh_secs` from the last one.
 #[test]
 fn a_refresh_waits_its_cadence() {

@@ -24,6 +24,7 @@ impl Describe for GridStrategy {
             settings: crate::config::settings().iter().map(SettingSpec::from).collect(),
             settings_schema: schemars::schema_for!(GridConfig),
             exchanges: vec![ExchangeNeed::new(BULLET)],
+            signals: Vec::new(),
         }
     }
 

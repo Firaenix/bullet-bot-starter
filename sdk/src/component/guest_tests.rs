@@ -7,6 +7,7 @@ use rust_decimal::Decimal;
 use super::*;
 use crate::host::calls::{Answer, CallError, ReadQuery, VenueCall};
 use crate::host::exchanges::{BULLET, ExchangeView, MarketView};
+use crate::host::signals::{SignalNeed, SignalValue};
 use crate::strategy::adapter::{
     Event, ExchangeIntent, FieldValue, Intent, MarketEvent, MarketFacts, PaperInputs, ReportField,
     View,
@@ -214,8 +215,20 @@ fn position() -> Position {
     }
 }
 
+/// A fresh value and a stale one, in declaration order.
+fn signals() -> [SignalValue; 2] {
+    let at = |name: &str, value: &str, stale| SignalValue {
+        name: name.into(),
+        value: d(value),
+        event_at_ms: 1_794_398_000_000,
+        observed_at_ms: 1_794_398_000_250,
+        stale,
+    };
+    [at("cpi", "3.25", false), at("hormuz_tankers", "-12", true)]
+}
+
 fn view(exchanges: &[ExchangeView]) -> View<'_> {
-    View { now_ms: 1_794_398_400_000, exchanges, limits: None, stop: None }
+    View { now_ms: 1_794_398_400_000, exchanges, signals: &[], limits: None, stop: None }
 }
 
 /// One test: the strategy is a thread-local, so the calls run in order on one thread.
@@ -225,8 +238,9 @@ fn every_call_crosses_the_wire_and_back_unchanged() {
     assert_eq!(init::<Echo>("refuse"), Err("echo: refused".into()));
     init::<Echo>("{}").unwrap();
 
-    let exchanges = exchanges();
-    let shown = view(&exchanges);
+    let (exchanges, signals) = (exchanges(), signals());
+    let shown = View { signals: &signals, ..view(&exchanges) };
+    assert_eq!(shown.signal("hormuz_tankers").map(|s| s.stale), Some(true));
     assert_eq!(shown.market(BULLET, "ETH-USD"), Some(&MarketView::new("ETH-USD")));
     assert_eq!(shown.exchange("hyperliquid").unwrap().venue_position("ETH"), Some(d("-1.5")));
     let started = start(&wire::host::view(&shown)).unwrap();
@@ -291,12 +305,12 @@ fn every_call_crosses_the_wire_and_back_unchanged() {
         })
         .collect();
     let want = [
-        ("ticks".into(), FieldValue::Number(d("22")), None),
+        ("ticks".into(), FieldValue::Number(d("23")), None),
         ("mode".into(), FieldValue::Text("echo".into()), Some("word".into())),
         ("on".into(), FieldValue::Flag(true), None),
     ];
     assert_eq!(fields, want, "each field as the strategy gave it");
-    assert_eq!(record.headline, "22 ticks");
+    assert_eq!(record.headline, "23 ticks");
     assert_eq!(record.briefing_lines, ["It echoes. "]);
     let inputs = record.paper_inputs.unwrap();
     assert_eq!(wire::undec(inputs.maker_fee_bps).unwrap(), d("-0.5"));
@@ -331,6 +345,7 @@ impl Describe for Echo {
                 crate::strategy::describe::ExchangeNeed::new(BULLET),
                 crate::strategy::describe::ExchangeNeed::new("hyperliquid"),
             ],
+            signals: vec![SignalNeed::new("cpi", 3_456_000)],
         }
     }
 }
@@ -353,6 +368,9 @@ fn the_descriptor_crosses_with_its_ranges_and_schema() {
     assert!(schema["properties"]["ticks"].is_object());
     let venues: Vec<&str> = wire.exchanges.iter().map(|e| e.venue.as_str()).collect();
     assert_eq!(venues, [BULLET, "hyperliquid"]);
+    let needs: Vec<(&str, u64)> =
+        wire.signals.iter().map(|s| (s.name.as_str(), s.max_age_secs)).collect();
+    assert_eq!(needs, [("cpi", 3_456_000)]);
 }
 
 /// The section the export macro writes (on wasm32): `name`, a newline, `version`; and `describe`
@@ -409,6 +427,7 @@ fn new_events() -> Vec<Event> {
             intent: Intent::on(BULLET, ExchangeIntent::Place(order("76.125", "a"))),
             error: "timeout".into(),
         },
+        Event::Signal("cpi".into()),
     ]
 }
 

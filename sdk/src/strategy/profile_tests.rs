@@ -41,6 +41,7 @@ fn a_strategy_has_no_profile_unless_it_gives_one() {
                 settings: Vec::new(),
                 settings_schema: schemars::Schema::default(),
                 exchanges: vec![crate::ExchangeNeed::new(crate::BULLET)],
+                signals: Vec::new(),
             }
         }
     }

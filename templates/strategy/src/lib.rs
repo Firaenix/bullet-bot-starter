@@ -343,6 +343,7 @@ impl Describe for __TYPE__ {
             ],
             settings_schema: schemars::schema_for!(Settings),
             exchanges: vec![ExchangeNeed::new(BULLET)],
+            signals: Vec::new(),
         }
     }
 }
