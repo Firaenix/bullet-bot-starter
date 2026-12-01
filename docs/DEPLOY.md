@@ -1,9 +1,13 @@
-# Run it with Docker
+# Self-host your bot
 
-[Deploy with Claude](../README.md#1-get-your-bot) puts your bot on Railway for you. To run it on your
-own server instead, use the bot's public image, `ghcr.io/bulletxyz/bullet-bots` (linux/amd64 and
-linux/arm64). `:latest` follows the newest release; pin a release tag such as `:v<N>` where an
-unplanned upgrade matters.
+Want Bullet to host your bot instead? See [Hosted by Bullet](../README.md#1-get-your-bot)
+(invite-only).
+
+## Docker
+
+Run the public image `ghcr.io/bulletxyz/bullet-bots` (`linux/amd64` and `linux/arm64`) on any
+server outside the US (the bot's price feeds refuse US servers). `:latest` follows the newest
+release; pin a release tag such as `:v<N>` where an unplanned upgrade matters.
 
 ```sh
 docker run -d --name bb -p 3030:3030 -v bb-data:/data \
@@ -20,8 +24,12 @@ market maker on Bullet mainnet, **on paper**. Until you add the bot's address as
 [Bullet's app](https://app.bullet.xyz) (*Delegate accounts*), it can only paper trade; it picks the
 delegation up without a restart. A delegate can trade your account and never withdraw.
 
-Run it on a server outside the US: the bot's price feeds refuse US servers. Railway's Singapore
-region is where Deploy with Claude puts it.
+## One-click on Render
+
+1. Open [Deploy to Render](https://render.com/deploy?repo=https://github.com/bulletxyz/bullet-bot-starter)
+   and approve the service (preconfigured for Singapore).
+2. Open **Logs** for `bullet-bot`, copy the **Open your bot to make it yours** claim link, and
+   claim the bot with your Solana wallet. Keep the claim link private.
 
 ## Reach it from Claude
 
@@ -41,8 +49,7 @@ Never publish the port over plain http on a public address.
 
 - `BB_ALLOWED_WALLETS`: the Solana wallet(s) that own the bot, comma separated. Without one the bot
   is unowned until claimed through the one-time link it logs.
-- `BB_PUBLIC_HOST`: the https hostname the bot is reached at. On Railway the bot takes it from the
-  service's domain.
+- `BB_PUBLIC_HOST`: the https hostname the bot is reached at.
 - `BB_TRUSTED_CLIENT_IP_HEADER`: behind your own proxy, the header it overwrites with the caller's
   address. Never `X-Forwarded-For`.
 - `BB_MM_DRY_RUN`: `true` forces paper trading, whatever the config says.
