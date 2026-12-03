@@ -1,0 +1,21 @@
+[package]
+name = "bb-signal-news-tone"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "GDELT news tone signal source for Bullet bot"
+
+[lints]
+workspace = true
+
+[dependencies]
+bb-strategy-sdk.workspace = true
+chrono.workspace = true
+percent-encoding = "2"
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+rstest = { version = "0.26", default-features = false }

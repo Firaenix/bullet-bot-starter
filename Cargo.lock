@@ -40,6 +40,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bb-signal-news-tone"
+version = "0.1.0"
+dependencies = [
+ "bb-strategy-sdk",
+ "chrono",
+ "percent-encoding",
+ "rstest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bb-strategy-avellaneda-stoikov"
 version = "0.3.0"
 dependencies = [
@@ -369,6 +381,12 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "percent-encoding"
+version = "2.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "pin-project-lite"
