@@ -38,6 +38,8 @@ just ci              # fmt, clippy -D warnings, tests, build
   never move it. `.github/workflows/ci.yml` also publishes a fork's plugins as a `plugins-<commit>`
   release on each push to its `main`; the guides don't send anyone there.
 
+- `skills/bullet-build-signal/SKILL.md`: building a signal source from `just new-signal <name>`.
+
 - A backup download page (an artifact) uses the `downloads` capability, never a `data:` link: see
   `docs/MAKE-A-STRATEGY.md`. The zip is attached in the chat first.
 

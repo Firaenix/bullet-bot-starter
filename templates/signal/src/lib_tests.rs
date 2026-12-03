@@ -24,3 +24,11 @@ fn rejects_an_undeclared_host() {
     let result = __TYPE__::from_settings(r#"{"url":"https://other.example/number.json"}"#);
     assert!(matches!(result, Err(error) if error.0.contains("example.com")));
 }
+
+#[test]
+fn build_skill_covers_the_signal_workflow() {
+    let guide = include_str!("../../../skills/bullet-build-signal/SKILL.md");
+    for topic in ["just new-signal", "allowed_hosts", "testing::run", "docs/MAKE-A-SIGNAL.md"] {
+        assert!(guide.contains(topic), "signal-building skill is missing {topic}");
+    }
+}
