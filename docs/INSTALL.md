@@ -1,6 +1,7 @@
 # Install a strategy on your bot
 
-Update your bot first if it says a newer release is out (on Railway, redeploy the service in your [dashboard](https://railway.com/dashboard)).
+Use these steps with a bot release that offers the dedicated **Go live** link in Claude. To update a Railway
+bot, redeploy the service in [Railway](https://railway.com/dashboard).
 
 ## 1. Send it to the bot
 
@@ -9,7 +10,9 @@ Pick one:
 - **Built in Claude Code:** Claude uploads it with a one-time link (`plugin_upload_link`). In a cloud
   session it first checks it can reach your bot and shows you how to allow its address, from [claude.ai/code](https://claude.ai/code). Every step:
   the [guide](../skills/bullet-wasm-plugin/SKILL.md).
-- **File on your computer:** on your bot's page (Claude gives you its link), click *Add plugin* (at the bottom).
+- **File on your computer:** open it in a Claude Code session that can reach your bot. Ask Claude
+  Code to upload it using a one-time link from `plugin_upload_link`. See the
+  [upload steps](../skills/bullet-wasm-plugin/SKILL.md#5-upload-it-to-the-bot).
 - **Plugin someone shared** at a public https link: tell Claude "Install the plugin at `<url>`,
   sha256 `<hash>`." (`install_plugin_from_url`)
 
@@ -56,8 +59,14 @@ lists them): real prices, no real orders. Bot already live? See the next section
 
 ## 4. Go live
 
-Only after a paper run you like: tell Claude, then sign. The bot's limits, daily loss stop and kill
-switch hold for plugins too.
+When you're happy with the paper run:
+
+1. Ask Claude to take the instance live.
+2. Open the **Go live** link from Claude.
+3. Follow the funding and delegation steps shown there.
+4. Sign the go-live approval with your wallet.
+
+The bot's limits, daily loss stop and kill switch apply to plugins too.
 
 To stop a version for good, tell Claude "Revoke it" (`revoke_plugin`): every instance running it
 stops.

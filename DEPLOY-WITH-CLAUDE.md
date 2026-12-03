@@ -1,9 +1,11 @@
 # Deploy with Claude
 
-Claude: follow this script exactly, section by section. You put the user's trading bot on Railway in
-Singapore and send them one link. The bot's own page does the rest (ownership, paper or real money,
-funding, connecting Claude). Normally the user gets two messages from you: Message 1 (section B)
-and Message 2 (section D). The other texts below are for the cases they name.
+Claude: follow this script section by section. Deploy the user's bot on Railway in Singapore.
+The owner claims it with their wallet, connects Claude, then manages it in Claude. Normally you send
+two messages, Message 1 (section B) and Message 2 (section D).
+
+Use this guide with a bot release that serves the dedicated `/claim` page and **Connect Claude** at
+its root.
 
 If a step needs a Railway action you have no tool for (reading deployments or regions, creating a
 service or volume), give exactly that action to `railway-agent` with the ids and
@@ -12,13 +14,13 @@ exact values, ask it to return the ids of anything it creates, and use what it r
 ## Rules
 
 - Send only the messages this script gives you, word for word. Don't narrate checks or waits.
-- Put every link behind a few words, like `[Open your bot](...)`: never a raw URL, never a
+- Put every link behind a few words, like `[Open your claim link](...)`: never a raw URL, never a
   placeholder for the user to fill in.
 - Never ask for a wallet address, an amount of money, paper versus real money, a seed phrase, a
   private key or a Railway token (Railway's connector signs in by itself).
 - Never ask about connectors, or ask the user to say "done" or check back (Message 1's "then say OK"
   is the one exception).
-- The only claim link you ever send is the one you build in C5. Never send a link from the logs.
+- Build the claim link in C5 from the checked domain and code.
 - Never open the bot's own URLs with web fetch: it can't, and the user sees a red "Failed". Check the
   bot only through Railway's tools (services, deployments, domains, logs).
 
@@ -48,9 +50,6 @@ loading first: always search before deciding Railway isn't connected.
   When the user replies (any reply), search again: the tools arrive with their reply. Found: go to
   C. Still missing: go to C6.
 
-If the user has said they're on a phone, end Message 1 with: "The bot's page needs your wallet on a
-computer."
-
 ## C. Deploy (silently)
 
 Send nothing in this section except the questions in C1 and C2, and only when they apply.
@@ -79,12 +78,14 @@ None counts: go to C2. One counts: ask "I found a Bullet bot on your Railway alr
 your current bot (my recommendation), or deploy a new one?"
 
 - **New one:** go to C2.
-- **Keep it:** read its logs as in C5:
-  - a "This bot has no owner yet" line: build the link (C5) and send Message 2 (D);
-  - "the claim link expired": redeploy the service, then C4 and C5, then Message 2;
-  - otherwise (a "Claimed: this bot's owner is" line, or no claim line): send only "Your bot is
-    running. [Open your bot](https://<domain>/) and sign in with your wallet.", where `<domain>` is
+- **Keep it:** read the latest deployment's claim lines:
+  - a `/claim#claim=<code>` link or "This bot has no owner yet": go to C5;
+  - "the claim link expired": redeploy the service, then go to C4;
+  - "Claimed: this bot's owner is": send the steps in "Later: connecting Claude to the bot", using
     the service's domain on Railway. Stop.
+  - no claim or ownership evidence yet: keep reading logs for up to 5 minutes, as in C4. If they
+    still show neither, send "Check the service's Deploy Logs in
+    [Railway](https://railway.com/dashboard) to confirm ownership." Stop.
 
 ### C2. Make the project
 
@@ -133,22 +134,23 @@ don't restart: go to C6 now.
 
 ### C4. Wait for the bot
 
-Read the logs of the service's newest deployment (older deployments' lines don't count) until a
-"This bot has no owner yet" line appears, about every 10 seconds (`sleep 10` at most where you
+Read the newest deployment's logs until a `/claim#claim=<code>` link or a "This bot has no owner yet"
+line appears, about every 10 seconds (`sleep 10` at most where you
 have a shell; with no way to wait, just read again, up to 30 times). It usually takes under a
 minute. If the deployment fails, or 5 minutes pass without the line, go to C6.
 
 ### C5. Build the claim link
 
 `<domain>` is the service's public domain as Railway lists it: never a host taken from the logs.
-Read the newest "This bot has no owner yet" line from the newest deployment's logs:
+Check the claim lines from the newest deployment's logs:
 
 - it says there's no claim link: the domain is missing. Generate one, redeploy, back to C4;
 - it says the claim link expired: redeploy, back to C4;
-- otherwise it is one of these:
-  - `This bot has no owner yet. Open your bot to make it yours: https://<host>/#claim=<code>`
-  - an older bot: `This bot has no owner yet. Claim it (connect it to Claude with this link):
-    https://<host>/claim/<code>/mcp` (the code sits between `/claim/` and `/mcp`).
+- if the logs show an HTTPS link ending in `/claim#claim=<code>`, check it below;
+- if the logs only show a legacy claim link, send "Update your bot to a release with the dedicated
+  claim page." Stop until there are new logs.
+
+The separate `/claim/<code>/mcp` URL is for MCP.
 
 Redeploy at most once in C5; if you'd need a second, go to C6.
 
@@ -157,8 +159,7 @@ Both must hold:
 - `<host>` is exactly a domain Railway lists for this service (the whole host);
 - `<code>` is 16 to 128 characters, each a letter, digit, `-` or `_`.
 
-If both hold, the link is `https://<domain>/#claim=<code>`: go to D. It lets whoever opens it own
-the bot, so send it to the user only.
+If both hold, build `https://<domain>/claim#claim=<code>` and go to D. Send it only to the owner.
 
 If either fails, don't redeploy and don't build a link: send only "Your bot's logs show a claim
 link that isn't for your bot's own address, so I won't send it. Check the bot's service on
@@ -168,30 +169,32 @@ link that isn't for your bot's own address, so I won't send it. Check the bot's 
 
 Send this and stop:
 
-> I couldn't deploy it from here. Do this:
-> 1. In your [Railway workspace settings](https://railway.com/workspace), set the default region to
->    Southeast Asia (Singapore).
-> 2. [Deploy on Railway](https://railway.com/deploy/bullet-bot) and tap Deploy, nothing filled in.
-> 3. Once it's running, open it in your [Railway dashboard](https://railway.com/dashboard), then
->    the service's Deploy Logs.
-> 4. Copy the line that starts "This bot has no owner yet" and paste it here.
+> Set up your bot in Railway:
+> 1. Set the default region to Southeast Asia (Singapore) in
+>    [Railway workspace settings](https://railway.com/workspace).
+> 2. [Deploy on Railway](https://railway.com/deploy/bullet-bot) with the defaults.
+> 3. Open the service's Deploy Logs in [Railway](https://railway.com/dashboard).
+> 4. Check that the claim link uses HTTPS and the exact service domain shown in Railway.
+> 5. Check that the link ends in `/claim#claim=` followed by the claim code.
+> 6. Open the claim link if both checks pass.
+> 7. Sign with your wallet.
+> 8. Choose **Connect Claude**.
+> 9. Return to this chat.
 >
-> Step 1 comes first: the bot can't trade from the US.
+> Keep the claim link private.
 
 (The template is fine here only because step 1 changes the default region first.)
-
-When they paste the line, check it as in C5. If Railway's tools can't read the service, `<host>`
-must end in `.up.railway.app` and is then `<domain>`; if it doesn't, ask once for the line from the
-bot's Deploy Logs. Then send Message 2.
 
 ## D. Message 2
 
 This ends your reply, with the link from C5. Nothing else goes before it except Message 1 (when
 you sent it in this same turn), and nothing after it except the optional line below:
 
-> 1. [Open your bot](https://<domain>/#claim=<code>) and make it yours with your wallet.
-> 2. Connect Claude there, and bookmark the page: it's where you manage your bot.
-> 3. Come back to this chat and ask me how it's doing.
+> 1. [Open your claim link](https://<domain>/claim#claim=<code>).
+> 2. Sign with your wallet.
+> 3. Choose **Connect Claude**.
+> 4. Return to this chat.
+> 5. Ask Claude to start on paper.
 
 Only if C1 found a running bot in the US, add this last line, with that bot's domain (or, if it has
 none, its project's name):
@@ -205,14 +208,9 @@ and follow it.
 
 ## Later: connecting Claude to the bot
 
-If the user asks how to connect Claude, or the bot's tools stop answering, send this (`<domain>` as
-in C5):
+If the user asks how to connect Claude or the bot's tools stop answering, send these steps with
+the service's current domain from Railway:
 
-`[Add to Claude](https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Bullet%20Bot&connectorUrl=https%3A%2F%2F<domain>%2Fmcp)`
-
-Never ask them to copy an address into Settings. In a Claude Code terminal without the connector:
-`claude mcp add --transport http bullet-bot https://<domain>/mcp`, then `/mcp` to sign in
-([docs](https://code.claude.com/docs/en/mcp)). A connector added at claude.ai shows up in Claude Code
-by itself.
-
-If the domain changes, the old connector fails silently: send the link again with the new domain.
+> 1. [Open the Claude connection page](https://<domain>/).
+> 2. Choose **Connect Claude**.
+> 3. Return to this chat.

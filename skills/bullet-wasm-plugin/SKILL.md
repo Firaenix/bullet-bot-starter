@@ -10,12 +10,13 @@ web, in the desktop app's Code tab or in a terminal), upload it to the bot, and 
 its fingerprint (its sha256). Nothing runs until they do, and it starts on paper.
 
 Never ask for, accept or print a private key, seed phrase or token. Never take a plugin live: going
-live is the owner's signed change.
+live is the owner's signed change. Use these steps with a bot release that offers the dedicated
+**Go live** link in Claude.
 
 **When you give the user steps:** numbered, one action per step, the action first; the fewest words;
-caveats after, one line, or not at all; never open with what can't be done. Put a link straight to
-the page beside each step list, filled in yourself (the bot's page is `https://<host>/`): never a
-placeholder for them to fill. Where no link exists, say so in one line.
+caveats after, one line, or not at all; never open with what can't be done. Put the exact task link
+beside each step list when available. Fill in the link yourself. Where no
+link exists, say so in one line.
 
 ## 1. Get the code and the toolchain
 
@@ -80,15 +81,27 @@ The build refuses a file whose name or version label is not the folder's name an
 
 ## 5. Upload it to the bot
 
+**No bot tools in this session?** Ask the user to connect from the bot's connection page (`/`)
+or request the upload in the Claude chat that already has the bot connected:
+
+1. Ask Claude for a plugin upload link with the file's name, version, size and sha256.
+2. Give the link to the Claude Code session that has the file and can reach the upload host.
+3. Ask Claude Code to upload the file.
+4. Ask the connected Claude chat to install the uploaded hash.
+5. Sign the approval with your wallet.
+
+Verify the returned hash in Claude Code before the install request. Use a local session
+when a cloud session cannot reach the upload host.
+
 First check this session can reach the bot. A session on the user's own computer (the desktop app's
 Code tab on "Local", or a terminal) needs nothing. A cloud session (claude.ai/code, the mobile app's
 Code tab, or the desktop app with a Cloud environment) only reaches the sites its environment's Network access allows:
 
-**Find the bot's address.** Call the bot's `setup` tool and take the host of `connect.mcp_url` (for
-example `mybot.up.railway.app`). No bot tools in this session? Ask the user once to paste their
-bot's link (the address of their bot's page) and take its host.
+**Find the upload host.** Call `plugin_upload_link` with `{name, version, size, sha256}` (`size` is
+the file's byte count, `wc -c < dist/my-strategy.wasm`). Use the host of its returned `url` for the
+network check. The link allows one upload in 10 minutes. Keep it private.
 
-**Test it.** `curl -sS -o /dev/null -w '%{http_code}' https://<host>/health`. Any normal HTTP status
+**Test it.** `curl -sS -o /dev/null -w '%{http_code}' '<upload origin>/health'`. Any normal HTTP status
 means it is reachable: carry on and say nothing about it. Blocked looks like HTTP 403 with the
 header `x-deny-reason: host_not_allowed`, or a DNS or connection error. On their own computer nothing
 is blocked, so this passes and you skip the rest.
@@ -114,23 +127,12 @@ settings (Cloud environments).
 
 **Test again, then upload:**
 
-1. Call the bot's `plugin_upload_link` with `{name, version, size, sha256}` (`size` is the file's
-   byte count, `wc -c < dist/my-strategy.wasm`). It returns `{url}`, good for 10 minutes and one
-   upload.
-2. `curl --upload-file dist/my-strategy.wasm '<url>'` (quote the url).
-3. The answer has the sha256 the bot computed: check it equals yours. If not, stop and rebuild.
-4. Call `install_plugin` with that sha256: the owner approves on its card in the chat (send them its
-   `sign.link` only where no card shows; the upload's answer has none, so a plugin gets one sign
-   request). Their wallet signs `approve plugin <name> v<version> sha256 <hash>`; they
-   should see the same hash. Don't go on until they have.
-
-**No bot tools in this session?** Send the user one of these (the first that fits):
-
-1. In a terminal or the desktop app: run `claude mcp add --transport http bullet-bot https://<bot domain>/mcp`, then
-   sign in with `/mcp` ([docs](https://code.claude.com/docs/en/mcp)).
-2. Send this in your bot's Claude chat: "Give me a plugin upload link for `<name>` v`<version>`, size
-   `<bytes>`, sha256 `<hash>`", and paste the link here. You then upload to it.
-3. Nothing reaches the bot? On [your bot's page](https://<host>/), click *Add plugin* (at the bottom) and pick the `.wasm`.
+1. Get a fresh upload link if the first one expired.
+2. Upload the file with `curl --upload-file dist/my-strategy.wasm '<url>'`.
+3. Check that the returned sha256 matches your file. If it differs, stop and rebuild.
+4. Call `install_plugin` with the matching sha256 to request approval.
+5. Give the owner the approval card or its `sign.link` where no card shows.
+6. Wait for the owner's wallet signature over `approve plugin <name> v<version> sha256 <hash>`.
 
 A plugin someone published at a public link (a shared, ready-made strategy) installs with
 `install_plugin_from_url` and its sha256 instead.
@@ -146,8 +148,9 @@ Settings must have the right types or the instance crashes:
 - booleans as `true` / `false`, never the string `"true"`;
 - the market in a list (`["BTC-USD"]`), not a bare string.
 
-Stay on paper. Read `paper_report` after a while and tell the owner how it did. Going live is only
-ever their signed change, and they choose it.
+Read `paper_report` after a while and tell the owner how it did. If they choose to go live,
+give them the instance's **Go live** link from the bot. They review the terms and sign with
+their wallet.
 
 ### Already live? Run it next to it on paper
 

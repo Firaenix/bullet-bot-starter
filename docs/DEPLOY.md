@@ -3,6 +3,8 @@
 Want Bullet to host your bot instead? See [Hosted by Bullet](../README.md#1-get-your-bot)
 (invite-only).
 
+Use these steps with a bot release that serves `/claim` and shows **Connect Claude** at its root.
+
 ## Docker
 
 Run the public image `ghcr.io/bulletxyz/bullet-bots` (`linux/amd64` and `linux/arm64`) on any
@@ -21,23 +23,29 @@ they are lost with the container.
 
 The first start makes the bot's trading key and stores it in the state database.
 
-1. Open the bot page URL from the logs.
-2. Sign in with your wallet.
-3. Create an instance on paper.
+Set up a public HTTPS address before [connecting Claude](#reach-it-from-claude). With
+`BB_ALLOWED_WALLETS` set, start at the connection step. For an unowned bot, open its private claim
+link from the logs (`/claim#claim=…`) and sign with your wallet first.
 
 When you're ready to go live:
 
-1. Add the bot's trading public key under *Delegate accounts* in [Bullet's app](https://app.bullet.xyz).
-2. Sign the go-live change with your wallet on the bot page.
-
-The bot picks up the delegation without a restart. A delegate can trade your account and never withdraw.
+1. Ask Claude to take your instance live.
+2. Open the **Go live** link from Claude.
+3. Follow the funding and delegation steps shown there.
+4. Sign the go-live approval with your wallet.
 
 ## One-click on Render
 
-1. Open [Deploy to Render](https://render.com/deploy?repo=https://github.com/bulletxyz/bullet-bot-starter)
-   and approve the service (preconfigured for Singapore).
-2. Open **Logs** for `bullet-bot`, copy the **Open your bot to make it yours** claim link, and
-   claim the bot with your Solana wallet. Keep the claim link private.
+1. Open [Deploy to Render](https://render.com/deploy?repo=https://github.com/bulletxyz/bullet-bot-starter).
+2. Approve the service (preconfigured for Singapore).
+3. Open **Logs** for `bullet-bot`.
+4. Open the claim link (`/claim#claim=…`).
+5. Sign with your Solana wallet.
+6. Choose **Connect Claude**.
+7. Return to Claude.
+8. Ask Claude to start on paper.
+
+Keep your claim link private.
 
 Upgrading an existing service? Remove `BB__API__HTTP__PUBLIC_HOST` from its environment in the
 Render dashboard. Render keeps variables after they are removed from the blueprint. See
@@ -45,17 +53,15 @@ Render dashboard. Render keeps variables after they are removed from the bluepri
 
 ## Reach it from Claude
 
-Claude, and every sign link the bot sends you, need the bot on a public https address:
+Claude and the signing links need a public HTTPS address. Put the bot behind an HTTPS proxy
+such as Caddy and set `BB_PUBLIC_HOST` to its hostname. Have the proxy overwrite one header with
+the caller's address and name it in `BB_TRUSTED_CLIENT_IP_HEADER` (Caddy:
+`header_up X-Real-IP {remote_host}`, then `X-Real-IP`). Expose the bot only through the proxy.
 
-1. Put it behind https on a hostname you control (a reverse proxy such as Caddy) and set
-   `BB_PUBLIC_HOST=<that hostname>`. Have the proxy overwrite one header with the caller's address
-   and name it in `BB_TRUSTED_CLIENT_IP_HEADER` (Caddy: `header_up X-Real-IP {remote_host}`, then
-   `X-Real-IP`). The proxy must be the only way to the bot.
-2. In Claude: *Settings > Connectors > Add custom connector*, paste `https://<hostname>/mcp`,
-   *Connect*, and sign with your wallet. Or open this with your hostname filled in (claude.ai on the
-   web): `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Bullet%20Bot&connectorUrl=https%3A%2F%2F<hostname>%2Fmcp`
-
-Never publish the port over plain http on a public address.
+1. Open the connection page at your HTTPS address (`/`).
+2. Choose **Connect Claude**.
+3. Return to Claude.
+4. Ask Claude to start on paper.
 
 ## Variables
 
@@ -77,7 +83,6 @@ the bot refuses to start and names its replacement.
 
 ## Change settings
 
-Create instances on the bot page. Change strategy settings, mode, limits, exchange settings,
-plugin settings and account caps there, or use `apply_change` from Claude. The owner signs the
-changes, and the bot saves each version in its database.
+Ask Claude to create an instance or change its settings. Open the signing link from Claude when
+your approval is required. The bot saves each settings version in its database.
 See [setting paths](API.md#everything-configurable-and-how-to-set-it).

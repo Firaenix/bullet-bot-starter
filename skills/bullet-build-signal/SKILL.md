@@ -20,6 +20,8 @@ description: Build a signal source when the user asks for a signal the Bullet bo
 7. **Add the source to the bot.** Open a pull request for `signals/<name>/` and arrange for the bot to register
    the source in its list.
 
+If the source needs a key, tell the owner: "Ask Claude for a new page for this key. Enter the key on that page."
+
 See [Signals in the SDK](../../docs/SDK.md#signals) and [docs/MAKE-A-SIGNAL.md](../../docs/MAKE-A-SIGNAL.md).
 Work from [Fear & Greed](../../signals/fear-greed/), [news tone](../../signals/news-tone/),
 or [AI score](../../signals/ai-score/) for an example.
