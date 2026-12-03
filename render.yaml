@@ -9,7 +9,7 @@ services:
     numInstances: 1
     healthCheckPath: /health
     envVars:
-      - key: BB__API__HTTP__PUBLIC_HOST
+      - key: BB_PUBLIC_HOST
         fromService:
           name: bullet-bot
           type: web

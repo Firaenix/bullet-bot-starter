@@ -54,7 +54,7 @@ expires_at, origin}` (the message to sign, `{wallet}` for the address); `POST
 
 `/api/v1/catalog` lists every setting of every installed strategy and exchange, so a client needs no
 knowledge of any of them; the same read model backs the MCP tools (`catalog`, `describe`,
-`strategies`). Values are the boot config's tables with the live overrides on top. A key or address
+`strategies`). The bot stores settings changes as versions in its database. A key or address
 (an *input*) shows as `{name, env, set}` and never with a value. Page through large catalogs with `page`;
 `total` counts matching settings.
 
@@ -63,6 +63,7 @@ A setting is changed through the ordinary change endpoints (`/ui/api/propose`, `
 
 - `strategies.<strategy>.<setting>`, e.g. `strategies.grid.lower_price`, `strategies.funding-arb.hedge_exchange`,
   `strategies.grid.fees.maker_bps` (a dotted setting path);
+- `plugins.<name>.<setting>`, e.g. `plugins.ladder.spacing_bps`;
 - `exchanges.<venue>.<key>`, e.g. `exchanges.hyperliquid.network`;
 - the existing `strategy`, `symbol`, `mode`, `params.<name>`, `guards.<name>`, `limits.<name>`.
 

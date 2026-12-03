@@ -127,8 +127,9 @@ own limit (only a built-in names the bot limit a setting sets, with `Setting::ca
 
 ## Signals
 
-Outside data (a CPI print, a filing count, a score) as numbers. The owner maps each name to a source in the
-bot's config; a strategy never fetches.
+Signals carry outside data (a CPI print, a filing count, a score) as numbers. A strategy reads
+them from the bot. The bot has no way to configure a signal source yet, so test declarations
+with `SimHost` and leave them out of strategies you deploy.
 
 1. Declare it in `describe()`: `signals: vec![SignalNeed::new("cpi", 40 * 86_400)]` (the name, then the most
    seconds without a new value before it is stale).
