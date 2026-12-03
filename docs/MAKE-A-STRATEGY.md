@@ -33,10 +33,9 @@ Edit `strategies/my-strategy/src/lib.rs`:
 - What every event, view field and intent holds: the [SDK cheat sheet](SDK.md).
 - `stop` runs when the bot winds down: return `CancelAll`.
 - `report` is what the bot's page shows about it.
-- `Settings` and `describe()` are the settings the owner can change, with ranges.
-  Name them as you like: on the bot each instance keeps its own table of them, `[instances.<id>.plugins.<name>]`,
-  changed live at `plugins.<name>.<setting>`, and the bot never takes one for its own limits. Only
-  `exchanges.<venue>.markets` for an exchange you declare is the bot's.
+- `Settings` and `describe()` define the plugin's settings and ranges. The owner changes them
+  per instance at `plugins.<name>.<setting>`. The bot keeps its own limits and
+  `exchanges.<venue>.markets` for exchanges you declare.
 
 More to copy from: [ladder](../strategies/ladder/) (retries, unknown outcomes, venue reads).
 [sma](../strategies/sma/) warms up on past candles: the bot gives a plugin up to 999 bars at start.

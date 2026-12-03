@@ -1,6 +1,6 @@
 # Funding arb: strategy vs safety executor
 
-Multi-symbol Bullet x Hyperliquid funding arb. The settings are `[strategies.funding-arb]` on the bot.
+Multi-symbol Bullet x Hyperliquid funding arb. Its setting paths use `strategies.funding-arb.<setting>`.
 
 The funding arb has two halves with different rules; only the first is in this repository.
 

@@ -6,9 +6,9 @@ returns intents. The bot's host owns the inventory, the order path and its gate 
 caps), paper (its paper broker), every guard (daily loss, stale price, fast market, the reject breaker, the venue's
 stale oracle, the reconcile of stray orders, the position resync), the owner's pause, the limits and the state.
 
-**The name.** `simple-mm` is the folder, `Describe::NAME` and the crate's (`bb-strategy-simple-mm`): v51
-instances (`"strategy": "simple-mm"`), their config sections (`[strategies.simple-mm]`) and the log prefixes carry
-it.
+**The name.** `simple-mm` is the folder, `Describe::NAME` and the strategy name instances select
+(`"strategy": "simple-mm"`). The crate is `bb-strategy-simple-mm`. Setting paths use
+`strategies.simple-mm.<setting>`.
 
 **Money-safety code**: `src/cap.rs`, `src/pricing.rs` and `src/pricing/`, `src/params.rs`, `src/adapter.rs` and
 the files under `src/adapter/` need a failing test first, then the fix.
@@ -65,7 +65,8 @@ the files under `src/adapter/` need a failing test first, then the fix.
 
 ## Settings (`src/settings.rs`, `src/settings/specs.rs`, `src/describe.rs`)
 
-The section's keys are v51's, `deny_unknown_fields`. `dry_run`, `state_dir`, `max_inflight`, `guards` and
+The market maker's saved params are typed JSON in the bot's database. The settings use
+`deny_unknown_fields`. `dry_run`, `state_dir`, `max_inflight`, `guards` and
 `max_position_fallback` are accepted and ignored: the mode and the state are the instance's, the rest the host's.
 `max_position` and `daily_loss_usd` set the host's limits (`Setting::caps`). The profile has the bot's owner page,
 the `btc-conservative` and `eth-balanced` presets, and the reference feed (`needs`).

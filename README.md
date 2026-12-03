@@ -34,7 +34,7 @@ deployment.
 
 ## 2. Trade
 
-Your bot starts on paper using Bullet's live prices with zero orders sent. Ask Claude:
+Start a strategy on paper to use Bullet's live prices with zero orders sent. Ask Claude:
 
 - *"How's my bot doing?"*
 - *"Stop if it loses $10 today."*

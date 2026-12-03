@@ -1,9 +1,8 @@
 # simple-funding: Bullet-only funding carry
 
-A dollar-neutral basket across many Bullet markets. Settings: `[strategies.simple-funding]`
-Bullet is the only venue, so it needs a Bullet
-key and nothing else. It has no mode of its own: the config document's is the run's (paper
-until the owner's signed go-live).
+A dollar-neutral basket across many Bullet markets. Its setting paths use
+`strategies.simple-funding.<setting>`. It uses the bot's Bullet key and the instance's mode,
+which starts on paper until the owner's signed go-live.
 
 ## The risk, plainly
 
@@ -26,11 +25,10 @@ defaults are deliberately small (below) and **not a safe yield out of the box**.
 Other things to know:
 
 - **Defaults are conservative** (`config.rs`): 50 USD legs, `top_k` 2, `max_positions` 4 (at most
-  200 USD gross), `max_leverage` 1, `max_net_pct` 0.15. **A live document is refused** (at the proposal
-  and at the build) unless `daily_loss_usd` is set explicitly (positive, at most
-  `max_positions x notional_per_symbol`; there is no live default) and a top-level `state_dir` is
-  set (`SimpleFundingConfig::check_live`, and the bot's build). Paper
-  without a stop assumes `DEFAULT_DAILY_LOSS_USD` (20).
+  200 USD gross), `max_leverage` 1, `max_net_pct` 0.15. **Live mode requires** an explicit
+  `daily_loss_usd` (positive, at most `max_positions x notional_per_symbol`) and a state directory
+  supplied by the bot (`SimpleFundingConfig::check_live`). Paper uses `DEFAULT_DAILY_LOSS_USD`
+  (20) when no stop is set.
 - Use a **dedicated Bullet account**. Every position in a traded market is treated as the
   bot's: `decide` keeps or exits it, and shutdown flattens it. Positions in markets outside
   the universe (`only` / `exclude`) are never touched but count against `max_leverage`

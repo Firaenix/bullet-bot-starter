@@ -45,9 +45,9 @@ just ci              # fmt, clippy -D warnings, tests, build
   (`View::now_ms`), no randomness, no `tracing`. Clippy denies panics and unchecked arithmetic.
 - `Describe::NAME` is its folder name. Bump `version` in its `Cargo.toml` for any change.
 - At most 64 intents a call; cancel only its own orders; never `Shutdown` (the bot faults it).
-- A strategy only names its settings; the bot decides where they live: `[instances.<id>.plugins.<name>]` on the bot,
-  changed live at `plugins.<name>.<setting>` on an instance. Any name is fine (`max_position` too): the bot never
-  reads one as its own limit. Only `exchanges.<venue>.markets` for an exchange it declares is the bot's.
+- The bot stores plugin settings per instance. The owner changes them at `plugins.<name>.<setting>`.
+  A plugin's `max_position` is separate from the bot's limits. The bot owns
+  `exchanges.<venue>.markets` for exchanges the plugin declares.
 
 ## Money safety
 
