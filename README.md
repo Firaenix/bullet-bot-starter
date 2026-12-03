@@ -73,8 +73,10 @@ Prefer building by hand? See [Make a strategy](docs/MAKE-A-STRATEGY.md) and
 | Path | What |
 |---|---|
 | [strategies/](strategies/) | Example WASM plugins ([ladder](strategies/ladder/), [sma](strategies/sma/)) and built-in strategy crates |
+| [signals/](signals/) | Fear & Greed, news tone, and AI score signal sources |
 | [templates/strategy/](templates/strategy/) | Starter template for a new WASM strategy |
-| [sdk/](sdk/) | Strategy SDK ([cheat sheet](docs/SDK.md)) |
+| [templates/signal/](templates/signal/) | [Build a signal source](docs/MAKE-A-SIGNAL.md) |
+| [sdk/](sdk/) | Strategy and signal SDK ([cheat sheet](docs/SDK.md)) |
 | [skills/bullet-wasm-plugin/](skills/bullet-wasm-plugin/SKILL.md) | Guide Claude Code follows to build and install plugins |
 
 ## Risk
