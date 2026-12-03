@@ -30,6 +30,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "bb-signal-fear-greed"
+version = "0.1.0"
+dependencies = [
+ "bb-strategy-sdk",
+ "rstest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bb-strategy-avellaneda-stoikov"
 version = "0.3.0"
 dependencies = [
