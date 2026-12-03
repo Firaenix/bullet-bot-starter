@@ -38,7 +38,7 @@ pub enum ParamKind {
 }
 
 /// An inclusive range; a `None` side is resolved at runtime by the owner.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Range {
     pub min: Option<Decimal>,
     pub max: Option<Decimal>,
@@ -88,7 +88,7 @@ pub const fn whole(n: u32) -> Decimal {
 }
 
 /// Which direction of change takes more risk.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Loosening {
     Up,
@@ -97,7 +97,7 @@ pub enum Loosening {
 }
 
 /// How a change to the parameter is applied and who may make it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tier {
     /// Live, within its bounds.

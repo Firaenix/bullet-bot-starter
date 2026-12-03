@@ -17,6 +17,7 @@ mod guards;
 mod history;
 mod host;
 pub mod instance;
+pub mod signal;
 mod strategy;
 #[cfg(feature = "testing")]
 pub mod testing;

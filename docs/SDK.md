@@ -128,8 +128,7 @@ own limit (only a built-in names the bot limit a setting sets, with `Setting::ca
 ## Signals
 
 Signals carry outside data (a CPI print, a filing count, a score) as numbers. A strategy reads
-them from the bot. The bot has no way to configure a signal source yet, so test declarations
-with `SimHost` and leave them out of strategies you deploy.
+them from the bot. Use `SimHost` to test a strategy against canned signals.
 
 1. Declare it in `describe()`: `signals: vec![SignalNeed::new("cpi", 40 * 86_400)]` (the name, then the most
    seconds without a new value before it is stale).
@@ -140,6 +139,18 @@ with `SimHost` and leave them out of strategies you deploy.
 
 Names are 1-64 characters of `a-z`, `0-9` and `_`, each once, at most 32 (`Descriptor::check`). Most
 strategies declare none (`signals: Vec::new()`).
+
+### Write a signal source
+
+Implement `signal::SignalSource`, `signal::DescribeSignal` and `FromSettings`. In the description,
+name the settings, allowed HTTPS hosts, any owner-controlled URL settings, and any secrets the
+bot should attach to requests. The bot holds the secrets and performs the requests.
+
+The bot calls `poll(now_ms, &[])` at the start of a tick. Return `Poll::Need` to ask for HTTP
+responses or candles. The next call receives one `Answer` per need, in the same order. Return
+`Poll::Reading` with a `Decimal` and the event time in Unix milliseconds, or `Poll::Nothing` to
+skip the tick. A tick can request up to three batches. Use `signal::testing::run` with recorded
+answers to test a complete tick.
 
 ## Past candles
 
