@@ -1,0 +1,7 @@
+{
+  "stop_reason": "end_turn",
+  "content": [
+    {"type": "text", "text": "Draft score follows.\n0.1"},
+    {"type": "text", "text": "More evidence suggests a higher score.\n0.35\n\n"}
+  ]
+}

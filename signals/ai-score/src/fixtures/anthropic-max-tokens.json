@@ -1,0 +1,4 @@
+{
+  "stop_reason": "max_tokens",
+  "content": [{"type": "text", "text": "The response stops before the answer."}]
+}
