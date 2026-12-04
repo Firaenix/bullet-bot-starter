@@ -32,7 +32,7 @@ Edit `strategies/my-strategy/src/lib.rs`:
   fills.
 - What every event, view field and intent holds: the [SDK cheat sheet](SDK.md).
 - `stop` runs when the bot winds down: return `CancelAll`.
-- `report` is what the bot's page shows about it.
+- `report` supplies the strategy data Claude can show.
 - `Settings` and `describe()` define the plugin's settings and ranges. The owner changes them
   per instance at `plugins.<name>.<setting>`. The bot keeps its own limits and
   `exchanges.<venue>.markets` for exchanges you declare.

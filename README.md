@@ -12,8 +12,10 @@ WASM strategies for it.
 [start-badge]: https://img.shields.io/badge/Start%20with-Claude-D97757?logo=claude&logoColor=white
 [start]: https://mcp.bullet.xyz/
 
-1. **Click Start with Claude** and follow the two steps to connect Bullet Bot.
-2. **Pick a strategy** in Claude (or build your own). Every bot starts on paper: real prices, no money.
+1. **Click Start with Claude.**
+2. **Connect Bullet Bot.**
+3. **Return to Claude.**
+4. **Ask Claude to start on paper.**
 
 Hosted bots are invite-only while in beta — [request access](https://app.bullet.xyz/trade?r=AGENTS)
 to whitelist your wallet.
@@ -38,8 +40,8 @@ Start a strategy on paper to use Bullet's live prices with zero orders sent. Ask
 
 - *"How's my bot doing?"*
 - *"Stop if it loses $10 today."*
-- *"Go live with $100."* — going live always requires your wallet's signature, and you can switch
-  back to paper anytime.
+- *"Go live with $100."* Open the **Go live** link Claude sends for your instance. Review the
+  terms and sign with your wallet.
 
 Built-in strategies: **market maker** (start here), **grid**, and **RSI momentum**.
 

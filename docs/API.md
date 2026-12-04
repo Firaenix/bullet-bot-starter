@@ -9,8 +9,9 @@ over plain http (Safari refuses `Secure` cookies there); a bot on a public host 
 those). An OAuth access token (what Claude gets for `/mcp`) is **not** an owner session
 and is refused here. A device token is let in but is authorized as the agent: its changes
 are recorded `by: agent`, and releasing the kill switch, phone alerts (`/api/v1/alerts`) and
-`/ui/api/connections/revoke-all` answer it `403` `{"kind": "needs_owner", "link"}`: the
-owner does those on the bot's page, signed in with their wallet.
+`/ui/api/connections/revoke-all` answer it `403` `{"kind": "needs_owner", "link"}`.
+The owner opens the link for that action and uses their wallet. If there is no link, ask Claude
+for the owner approval or connection step.
 
 | Endpoint | Returns |
 |---|---|
