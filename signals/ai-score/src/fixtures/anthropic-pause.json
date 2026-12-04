@@ -1,0 +1,15 @@
+{
+  "stop_reason": "pause_turn",
+  "content": [
+    {"type": "text", "text": "I'll check the recent coverage."},
+    {"type": "server_tool_use", "id": "srvtoolu_fixture", "name": "web_search", "input": {"query": "SOL"}},
+    {
+      "type": "web_search_tool_result",
+      "tool_use_id": "srvtoolu_fixture",
+      "content": {
+        "type": "web_search_tool_result_error",
+        "error_code": "temporarily_unavailable"
+      }
+    }
+  ]
+}

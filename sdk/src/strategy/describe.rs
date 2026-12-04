@@ -2,6 +2,7 @@
 //! from the bytes.
 
 use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
 
 use crate::host::exchanges::BULLET;
 use crate::host::signals::{self, SignalNeed};
@@ -118,7 +119,7 @@ impl ExchangeNeed {
 }
 
 /// How a setting is typed (the wire form of [`ParamKind`](crate::param_spec::ParamKind)).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SettingKind {
     Decimal,
     Int,
@@ -134,7 +135,7 @@ pub enum SettingKind {
 
 /// One setting (the wire form of a [`Setting`](crate::Setting) over a
 /// [`ParamSpec`](crate::param_spec::ParamSpec)).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SettingSpec {
     /// `a.b` is `b` in table `a`.
     pub path: String,

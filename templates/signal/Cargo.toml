@@ -1,0 +1,17 @@
+[package]
+name = "bb-signal-__NAME__"
+version = "0.1.0"
+license.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "__NAME__: a signal source for the Bullet bot"
+
+[lints]
+workspace = true
+
+[dependencies]
+bb-strategy-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url = "2"

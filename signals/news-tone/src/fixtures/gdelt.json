@@ -1,0 +1,29 @@
+{
+    "query_details": {
+        "title": "bitcoin",
+        "date_resolution": "15m"
+    },
+    "timeline": [
+        {
+            "series": "Average Tone",
+            "data": [
+                {
+                    "date": "20261202T233000Z",
+                    "value": 0
+                },
+                {
+                    "date": "20261203T003000Z",
+                    "value": -2.1203
+                },
+                {
+                    "date": "20261203T013000Z",
+                    "value": 0
+                },
+                {
+                    "date": "20261203T023000Z",
+                    "value": -1.3736
+                }
+            ]
+        }
+    ]
+}

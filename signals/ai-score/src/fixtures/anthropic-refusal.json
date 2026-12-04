@@ -1,0 +1,5 @@
+{
+  "stop_reason": "refusal",
+  "stop_details": {"category": "cyber"},
+  "content": [{"type": "text", "text": "I cannot help with that request."}]
+}

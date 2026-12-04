@@ -25,6 +25,8 @@ just ci              # fmt, clippy -D warnings, tests, build
   built-ins: it imports them as git dependencies and runs them natively; they also build for `wasm32-wasip2`, but
   are not plugins yet. `parity/`: the recorded calls of the built-ins (grid, rsi-momentum) and their replay. Keep them green; a change that makes a
   fixture differ is a change in behaviour: say so in that strategy's `AGENTS.md`.
+- `signals/<name>/`: native signal sources. The bot schedules them and performs their requests.
+  Start from `templates/signal/` and follow [Make a signal](docs/MAKE-A-SIGNAL.md).
 - `docs/`: [making](docs/MAKE-A-STRATEGY.md) and [installing](docs/INSTALL.md) a strategy, the
   [SDK cheat sheet](docs/SDK.md),
   [running the bot with Docker](docs/DEPLOY.md), the bot's [HTTP API](docs/API.md) and
@@ -35,6 +37,8 @@ just ci              # fmt, clippy -D warnings, tests, build
   button links its raw URL on `main`). Keep it in step with the build. The bot links this path:
   never move it. `.github/workflows/ci.yml` also publishes a fork's plugins as a `plugins-<commit>`
   release on each push to its `main`; the guides don't send anyone there.
+
+- `skills/bullet-build-signal/SKILL.md`: building a signal source from `just new-signal <name>`.
 
 - A backup download page (an artifact) uses the `downloads` capability, never a `data:` link: see
   `docs/MAKE-A-STRATEGY.md`. The zip is attached in the chat first.

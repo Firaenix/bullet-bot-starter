@@ -2,7 +2,7 @@
 # built-in strategies; the plugins build into WASM components (wasm32-wasip2). No crate here depends on the bot.
 [workspace]
 resolver = "3"
-members = ["sdk", "support", "parity", "strategies/*"]
+members = ["sdk", "support", "parity", "strategies/*", "signals/*"]
 
 [workspace.package]
 edition = "2024"
