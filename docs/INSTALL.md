@@ -47,13 +47,15 @@ lists them): real prices, no real orders. Bot already live? See the next section
 
 ```json
 {"id": "my-strategy-paper", "strategy": "plugin:my-strategy@<sha256>", "symbols": ["ETH-USD"],
- "params": {"max_position": "0.5", "daily_loss_usd": "20"},
+ "limits": {"max_position": 0.5, "daily_loss_usd": 20, "max_notional_usd": 500,
+            "stale_secs": 60, "max_orders_per_min": 60},
  "plugins": {"my-strategy": {"spacing_bps": "10", "size": "0.01"}}}
 ```
 
-- `params` are the instance's own limits (`max_position`, `daily_loss_usd`, `stale_secs`,
-  `max_notional_usd`, `max_orders_per_min`, `dry_run`). The plugin's own settings go under
-  `plugins.<name>` (`describe` lists them), even one also called `max_position`.
+- `limits` are the instance's own: a plugin instance needs all five (`max_position`, `daily_loss_usd`,
+  `max_notional_usd`, `stale_secs`, `max_orders_per_min`). Give `max_position` once: under
+  `plugins.<name>` if the plugin declares it, else in `limits`.
+- The plugin's own settings go under `plugins.<name>` (`describe` lists them).
 - It needs a sub-account of your pool (`sub_account` left out takes the first free one).
 - Never switch a live instance to a plugin you haven't watched on paper.
 

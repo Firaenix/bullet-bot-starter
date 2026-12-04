@@ -55,7 +55,9 @@ expires_at, origin}` (the message to sign, `{wallet}` for the address); `POST
 
 `/api/v1/catalog` lists every setting of every installed strategy and exchange, so a client needs no
 knowledge of any of them; the same read model backs the MCP tools (`catalog`, `describe`,
-`strategies`). The bot stores settings changes as versions in its database. A key or address
+`strategies`). Over MCP, `catalog` and `describe` also take kind `signal`: each signal source's
+settings, their format and defaults, and the keys it needs. The bot stores settings changes as
+versions in its database. A key or address
 (an *input*) shows as `{name, env, set}` and never with a value. Page through large catalogs with `page`;
 `total` counts matching settings.
 

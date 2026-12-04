@@ -159,16 +159,20 @@ sub-account (`create_instance`, paper, the live one untouched):
 
 ```json
 {"id": "<name>-paper", "strategy": "plugin:<name>@<sha256>", "symbols": ["ETH-USD"],
- "params": {"max_position": "0.5", "daily_loss_usd": "20"},
+ "limits": {"max_position": 0.5, "daily_loss_usd": 20, "max_notional_usd": 500,
+            "stale_secs": 60, "max_orders_per_min": 60},
  "plugins": {"<name>": {"<setting>": 1}}}
 ```
 
 - `symbols` is the market. Choose one no other instance trades, or the owner signs
   `account.same_symbol` = `allow` (`propose_change`).
-- `params` are the instance's own limits (`max_position`, `daily_loss_usd`, `stale_secs`,
-  `max_notional_usd`, `max_orders_per_min`, `dry_run`). The plugin's own settings, whatever they are
-  called, go under `plugins.<name>` (typed, as above); a plugin's `max_position` there is its own.
-- Needs the owner's signature (send them the card; the `sign.link` only where no card shows) or
+- `limits` are the instance's own. A plugin instance needs all five: `max_position`, `daily_loss_usd`,
+  `max_notional_usd`, `stale_secs`, `max_orders_per_min`. Give `max_position` once: under
+  `plugins.<name>` if the plugin declares it, else in `limits`. Never put limits or plugin settings in
+  `params`.
+- The plugin's own settings go under `plugins.<name>` (typed, as above).
+- Needs the owner's signature (send them the card; the `sign.link` only where no card shows; one
+  request at a time: wait for `sign_status` {wait: true} before opening the next) or
   their `agent_manages_instances` unlock, and a free sub-account of their pool (omit `sub_account`
   for the first free one).
 
