@@ -84,7 +84,7 @@ impl SignalSource for NewsTone {
                     url,
                     headers: vec![],
                     body: None,
-                    auth: None,
+                    auth: vec![],
                 })]))
             }
             [Answer::Http(result)] => {

@@ -51,7 +51,7 @@ impl SignalSource for FakeSource {
                     url: "https://example.com/value".into(),
                     headers: vec![],
                     body: None,
-                    auth: None,
+                    auth: vec![],
                 })]))
             }
             (Self::ReadOnce, _) => Err("expected one HTTP response".into()),

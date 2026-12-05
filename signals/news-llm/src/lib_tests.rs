@@ -45,8 +45,12 @@ fn headlines_go_to_the_model_and_its_last_line_is_the_score() {
     assert!(gdelt.url.starts_with("https://api.gdeltproject.org/api/v2/doc/doc?query=nvidia"));
     assert!(gdelt.url.contains("mode=artlist") && gdelt.url.contains("maxrecords=5"));
     assert_eq!(model.url, "https://llm.example.com/v1/chat/completions");
-    let auth = model.auth.as_ref().unwrap();
-    assert_eq!((auth.secret.as_str(), auth.prefix.as_str()), ("api_key", "Bearer "));
+    let auth: Vec<_> = model
+        .auth
+        .iter()
+        .map(|a| (a.secret.as_str(), a.header.as_str(), a.prefix.as_str()))
+        .collect();
+    assert_eq!(auth, [("api_key", "authorization", "Bearer ")]);
     let body: Value = serde_json::from_str(model.body.as_deref().unwrap()).unwrap();
     assert_eq!(body["model"], "qwen-3.8-flash");
     let user = body["messages"][1]["content"].as_str().unwrap();
@@ -92,4 +96,32 @@ fn model_answers(#[case] model: Answer, #[case] reason: &str) {
 #[case(r#"{"query":"q","prompt":"p","base_url":"https://x.example","model":"m","min":1,"max":1}"#)]
 fn bad_settings_are_refused(#[case] settings: &str) {
     assert!(NewsLlm::from_settings(settings).is_err());
+}
+
+#[test]
+fn cloudflare_access_and_x_api_key_send_three_secret_headers_to_a_v1_base() {
+    let settings = r#"{"query":"nvidia","prompt":"p","base_url":"https://ollama.example.me/v1",
+        "model":"qwen3.8-flash-next","key_header":"x-api-key","cloudflare_access":true}"#;
+    let mut source = NewsLlm::from_settings(settings).unwrap();
+    let mut sent = Vec::new();
+    let result = testing::run(&mut source, 7, |need| {
+        sent.push(need.clone());
+        if sent.len() == 1 { http(200, ARTICLES) } else { http(200, &reply("-0.2", "stop")) }
+    });
+    assert_eq!(result.map(|r| r.map(|r| r.value)), Ok(Some(Decimal::new(-2, 1))));
+    let Need::Http(model) = &sent[1] else { panic!("{sent:?}") };
+    assert_eq!(model.url, "https://ollama.example.me/v1/chat/completions");
+    let auth: Vec<_> = model
+        .auth
+        .iter()
+        .map(|a| (a.secret.as_str(), a.header.as_str(), a.prefix.as_str()))
+        .collect();
+    assert_eq!(
+        auth,
+        [
+            ("api_key", "x-api-key", ""),
+            ("cf_access_client_id", "cf-access-client-id", ""),
+            ("cf_access_client_secret", "cf-access-client-secret", ""),
+        ]
+    );
 }

@@ -46,7 +46,7 @@ impl SignalSource for FearGreed {
                     url: format!("https://{HOST}/fng/?limit=1"),
                     headers: vec![],
                     body: None,
-                    auth: None,
+                    auth: vec![],
                 })]));
             }
             [Answer::Http(result)] => result.as_ref().map_err(Clone::clone)?,

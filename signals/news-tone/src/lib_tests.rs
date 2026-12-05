@@ -59,7 +59,7 @@ fn encodes_query_and_uses_configured_hours() -> Result<(), StrategyError> {
     assert!(matches!(
         result, Ok(Poll::Need(needs))
             if matches!(needs.as_slice(), [Need::Http(request)]
-                if request.method == Method::Get && request.url == url && request.auth.is_none())
+                if request.method == Method::Get && request.url == url && request.auth.is_empty())
     ));
     Ok(())
 }
