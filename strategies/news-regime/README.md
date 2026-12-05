@@ -15,7 +15,7 @@ One plugin and one instance per market, with `asset` = `gold`, `nvda`, `mu` or `
 | Idle | no mid price, venue halt or path stop | none; restores the previous regime afterwards |
 | WideMaker | the market is closed (NY hours with US DST: stocks Mon-Fri 09:30-16:00; gold Sun 18:00 to Fri 17:00 with a daily 17:00-18:00 break; ZEC always open) | post-only both sides at `closed_spread_bps` |
 | Maker | open, no strong news | post-only both sides at `open_spread_bps` |
-| Long / Short | score >= `bull_above` and price >= trend EMA (short: <= `bear_below`, <= trend, `allow_short`) | one capped market order toward `order_size` |
+| Long / Short | score >= `bull_above` and price >= trend EMA (short: <= `bear_below`, <= trend, `allow_short`) | capped market orders toward `max_position` (or `-max_position`) |
 | Standby | a maker regime with `quote = false`, or a fast-moving market | none |
 
 Exits: held while the score stays beyond `exit_band`, otherwise back to Maker, which unwinds while the market is open. A stop-loss (`stop_loss_pct` from avg entry) covers any position, in every regime, and starts a `cooldown_secs` cool-off.
