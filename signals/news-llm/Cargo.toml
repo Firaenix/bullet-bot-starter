@@ -1,0 +1,24 @@
+[package]
+name = "bb-signal-news-llm"
+version = "0.2.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Recent GDELT headlines scored by an OpenAI-compatible model, a Bullet bot signal source"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+bb-strategy-sdk.workspace = true
+percent-encoding = "2"
+serde.workspace = true
+serde_json.workspace = true
+url = "2"
+
+[dev-dependencies]
+rstest = { version = "0.26", default-features = false }

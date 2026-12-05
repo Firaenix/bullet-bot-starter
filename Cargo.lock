@@ -51,6 +51,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bb-signal-news-llm"
+version = "0.2.0"
+dependencies = [
+ "bb-strategy-sdk",
+ "percent-encoding",
+ "rstest",
+ "serde",
+ "serde_json",
+ "url",
+]
+
+[[package]]
 name = "bb-signal-news-tone"
 version = "0.1.0"
 dependencies = [
