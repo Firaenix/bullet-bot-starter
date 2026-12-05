@@ -229,11 +229,11 @@ impl AiScore {
             url: self.endpoint.to_string(),
             headers,
             body: Some(body.to_string()),
-            auth: Some(SecretHeader {
+            auth: vec![SecretHeader {
                 secret: API_KEY.into(),
                 header: header.into(),
                 prefix: prefix.into(),
-            }),
+            }],
         })])
     }
 
