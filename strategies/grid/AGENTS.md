@@ -30,11 +30,11 @@ only when both fail. Bullet has no REST candles (only a WS kline topic).
   the mid. Step = max(0.77 × ATR(14) on 1 h candles, 5 ticks, 0.1 % of the mid), up to the tick. Levels =
   min(range / step + 1, dollars ÷ (lot × mid) + 1, `MAX_LEVELS` = 50: half of Bullet's 100 open orders a market,
   and one start batch far under the path's 600 orders a minute). Arithmetic spacing, equal size per level.
-- `plan.rs`: the dollars are `amount_usd`, or `limits.max_notional_usd` when lower (the real-money deposit sets
-  it). The size per level makes the worst case equal the dollars, down to the lot; levels are dropped until each
-  order is at least one lot (`MIN_LEVELS` = 4). The level nearest the anchor (the mid at start) within half a
-  spacing is left empty (an anchor exactly halfway empties none). A venue tick or lot of zero, or one too small
-  to divide the prices or sizes by, is refused, never a panic
+- `plan.rs`: the dollars are `amount_usd`, or `limits.max_notional_usd` when lower (the real-money deposit sets it).
+  Derived orders fit the dollar and coin caps in the worst case, rounded down to the lot. With derived levels, levels
+  are dropped until each order is at least one lot (`MIN_LEVELS` = 4). The level nearest the anchor (the mid at start)
+  within half a spacing is left empty (an anchor exactly halfway empties none). A venue tick or lot of zero, or one too
+  small to divide the prices or sizes by, is refused, never a panic
   (`a_zero_or_vanishing_tick_or_lot_is_refused_not_a_panic`).
 
 ## Mechanics

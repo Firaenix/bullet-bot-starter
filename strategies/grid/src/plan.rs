@@ -171,6 +171,15 @@ fn floor_to(v: Decimal, lot: Option<Decimal>) -> Option<Decimal> {
     }
 }
 
+fn size_within(total: Decimal, per_order: Decimal) -> Decimal {
+    let size = total / per_order;
+    if size.checked_mul(per_order).is_none_or(|worst| worst > total) {
+        size - Decimal::new(1, size.scale())
+    } else {
+        size
+    }
+}
+
 fn money(v: Decimal) -> String {
     format!("${}", v.round_dp(2).normalize())
 }
@@ -266,11 +275,15 @@ pub fn resolve(
         let size = if let Some(size) = cfg.order_size {
             size
         } else {
-            let (_, usd) = worst_per_unit(cfg.direction, (&buys, &sells), mid);
+            let (coins, usd) = worst_per_unit(cfg.direction, (&buys, &sells), mid);
             if usd <= Decimal::ZERO {
                 Decimal::ZERO
             } else {
-                floor_to(dollars / usd, lot).ok_or_else(|| unfit("lot", lot.unwrap_or_default()))?
+                let size = [cfg.max_position, limits.max_position]
+                    .into_iter()
+                    .flatten()
+                    .fold(size_within(dollars, usd), |size, cap| size.min(size_within(cap, coins)));
+                floor_to(size, lot).ok_or_else(|| unfit("lot", lot.unwrap_or_default()))?
             }
         };
         let too_small = size <= Decimal::ZERO || lot.is_some_and(|l| size < l);

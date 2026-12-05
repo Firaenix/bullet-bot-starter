@@ -93,3 +93,31 @@ fn a_reclaimed_grid_is_held_to_its_worst_case_on_each_side() {
     let buys = placements(&later).into_iter().filter(|o| o.side == Side::Buy).count();
     assert_eq!(buys, 1, "{later:?}");
 }
+
+#[test]
+fn a_grid_restart_after_the_price_falls_stays_within_its_position_limit() {
+    let cap = d("1.6");
+    let config = with(
+        test_config(),
+        serde_json::json!({
+            "lower_price": "40", "upper_price": "100", "anchor_price": null,
+            "order_size": null, "amount_usd": "100",
+            "direction": "long"
+        }),
+    );
+    let limits = HardLimits { max_position: Some(cap), max_notional_usd: None };
+    let mut before = GridStrategy::new(config.clone()).with_limits(limits);
+    before.start(&view(Some(&book("89", "91")), &[], NOON).view()).unwrap();
+
+    let mut restarted = GridStrategy::new(config).with_limits(limits);
+    restarted.reclaim();
+    let held = d("0.35");
+    let orders = restarted
+        .start(&at(Some(&book("69", "71")), &[], NOON + 1_000, held).view())
+        .expect("the same grid can restart after the price falls");
+    let orders = placements(&orders);
+    let additional: Decimal =
+        orders.iter().filter(|o| o.side == Side::Buy).map(|o| o.quantity).sum();
+    assert!(additional > Decimal::ZERO);
+    assert!(held + additional <= cap);
+}

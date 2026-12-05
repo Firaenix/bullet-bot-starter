@@ -122,6 +122,17 @@ fn a_worst_case_past_the_hard_limits_or_the_dollars_is_refused() {
     assert!(resolve(&capped, sol(), None, HardLimits::default()).is_err());
 }
 
+#[test]
+fn a_nonbinding_position_limit_leaves_the_dollar_sizing_alone() {
+    let c = cfg(serde_json::json!({
+        "lower_price": "70", "upper_price": "100", "num_levels": 4
+    }));
+    let market = Market { mid: d("85"), ..sol() };
+    let ordinary = resolve(&c, market, None, HardLimits::default()).unwrap();
+    let limits = HardLimits { max_position: Some(Decimal::MAX), max_notional_usd: None };
+    assert_eq!(resolve(&c, market, None, limits).unwrap(), ordinary);
+}
+
 /// The deposit's notional limit is the dollars when it is lower than `amount_usd`: the real-money
 /// choice sizes the grid without another setting.
 #[test]
