@@ -1,4 +1,8 @@
-//! news-regime: one Bullet market (gold, Nvidia, Micron or Zcash) traded by a decision tree.
+//! news-regime: gold, Nvidia, Micron and Zcash on Bullet, each traded by a decision tree. One
+//! instance trades every market it is given (`exchanges.bullet.markets`); each market keeps its own
+//! mode, quotes, trend, stop and news score, from its own signals and its home market's hours.
+//!
+//! On each market:
 //!
 //! 1. No book, or the venue or the bot refuses orders: idle, nothing rests.
 //! 2. The home market (COMEX gold, or Nasdaq for Nvidia and Micron) is closed: make a wide
@@ -13,8 +17,9 @@
 //! when the market closes on a position, the wide maker only quotes the side that shrinks it once
 //! it is at `max_position`. A stop loss pauses new momentum entries for `cooldown_secs`.
 //!
-//! Two switches stop quoting without touching the momentum branches: `quote: false` (momentum
-//! only), and `vol_pull_bps` (the mid swung that far within `vol_window_secs`: no quotes for
+//! Sizes are in dollars (`order_usd`, `max_usd`, the same on every market) or, on one market only, in
+//! coins (`order_size`, `max_position`). Two switches stop quoting without touching the momentum
+//! branches: `quote: false` or a market listed in `momentum_only` (momentum only there), and `vol_pull_bps` (the mid swung that far within `vol_window_secs`: no quotes for
 //! `vol_cooldown_secs`). A momentum entry is skipped when it would join a crowded trade: the Fear
 //! & Greed index at or past `greed_max` (crypto only), or funding past `funding_max_bps` per 8 h.
 
@@ -24,11 +29,12 @@ pub mod tree;
 use bb_strategy_sdk::{
     BULLET, CancelOrder, Decimal, Describe, Descriptor, Event, ExchangeIntent, ExchangeNeed,
     FromSettings, Intent, Loosening, MarketEvent, MarketView, NewOrder, OrderBook, OrderStatus,
-    OrderType, Range, ReportField, RoundingStrategy, SettingSpec, Side, SignalNeed,
+    OrderType, Range, ReportField, RoundingStrategy, SettingKind, SettingSpec, Side, SignalNeed,
     StrategyAdapter, StrategyError, StrategyReport, Tier, View,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
+use std::fmt::Write as _;
 
 use tree::{Inputs, Regime};
 
@@ -70,6 +76,18 @@ impl Asset {
         }
     }
 
+    /// The asset a Bullet market is, by its symbol.
+    #[must_use]
+    pub fn of_symbol(symbol: &str) -> Option<Self> {
+        match symbol {
+            "GOLD-USD" => Some(Self::Gold),
+            "NVDA-USD" => Some(Self::Nvda),
+            "MU-USD" => Some(Self::Mu),
+            "ZEC-USD" => Some(Self::Zec),
+            _ => None,
+        }
+    }
+
     /// A crypto market: never closes, and the Fear & Greed index applies to it.
     #[must_use]
     pub fn is_crypto(self) -> bool {
@@ -94,11 +112,23 @@ fn greed_off() -> Decimal {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
-    pub asset: Asset,
-    /// Size of each maker order.
+    /// Only for a market whose symbol names no asset (one market): which asset it is. Each of
+    /// `GOLD-USD`, `NVDA-USD`, `MU-USD` and `ZEC-USD` is known by its symbol.
+    #[serde(default)]
+    pub asset: Option<Asset>,
+    /// Size of each maker order, in coins (one market only; `order_usd` replaces it).
+    #[serde(default = "coin_order")]
     pub order_size: Decimal,
-    /// The largest position, long or short; the momentum target.
+    /// The largest position, long or short, in coins; the momentum target (one market only;
+    /// `max_usd` replaces it).
+    #[serde(default = "coin_max")]
     pub max_position: Decimal,
+    /// Size of each maker order in dollars, on every market; 0: `order_size` in coins.
+    #[serde(default)]
+    pub order_usd: Decimal,
+    /// The largest position in dollars, on every market (the momentum target); 0: `max_position`.
+    #[serde(default)]
+    pub max_usd: Decimal,
     /// Maker distance from the mid while the home market is closed (bps).
     pub closed_spread_bps: Decimal,
     /// Maker distance from the mid while it is open and the news is neutral (bps).
@@ -116,13 +146,16 @@ pub struct Settings {
     pub trend_secs: u64,
     /// How far past the touch a taker order may fill (bps).
     pub slippage_bps: Decimal,
-    /// Loss from entry, as a fraction, that closes a momentum position.
+    /// Loss from entry, as a fraction, that closes a position.
     pub stop_loss_pct: Decimal,
-    /// After a stop, how long no momentum entry is made (seconds).
+    /// After a stop, how long no momentum entry is made on that market (seconds).
     pub cooldown_secs: u64,
-    /// Make a market when no momentum mode applies (false: momentum only).
+    /// Make a market when no momentum mode applies (false: momentum only, on every market).
     #[serde(default = "yes")]
     pub quote: bool,
+    /// Markets that never quote, momentum only, comma-separated (e.g. `MU-USD,ZEC-USD`).
+    #[serde(default)]
+    pub momentum_only: String,
     /// The window over which the mid's swing is measured (seconds).
     #[serde(default = "vol_window")]
     pub vol_window_secs: u64,
@@ -140,6 +173,24 @@ pub struct Settings {
     /// 0: off.
     #[serde(default)]
     pub funding_max_bps: Decimal,
+}
+
+fn coin_order() -> Decimal {
+    Decimal::new(1, 2)
+}
+fn coin_max() -> Decimal {
+    Decimal::new(5, 2)
+}
+
+impl Settings {
+    /// Whether `symbol` is listed in `momentum_only`.
+    fn momentum_only(&self, symbol: &str) -> bool {
+        self.momentum_only.split(',').map(str::trim).any(|s| s.eq_ignore_ascii_case(symbol))
+    }
+
+    fn in_dollars(&self) -> bool {
+        self.order_usd > Decimal::ZERO
+    }
 }
 
 /// A resting maker order.
@@ -162,13 +213,17 @@ struct Taker {
     sent_ms: u64,
 }
 
+/// One market's state.
 #[derive(Debug)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each flag is one independent piece of strategy state"
 )]
-pub struct NewsRegime {
-    settings: Settings,
+struct Book {
+    symbol: String,
+    asset: Asset,
+    /// This market quotes when no momentum mode applies.
+    quote: bool,
     quotes: [Option<Quote>; 2],
     taker: Option<Taker>,
     regime: Regime,
@@ -188,10 +243,186 @@ pub struct NewsRegime {
     volatile_until_ms: u64,
     volatile: bool,
     crowded: (bool, bool),
-    started_ms: u64,
-    next_id: u64,
     fills: u64,
     stops: u64,
+}
+
+impl Book {
+    fn new(symbol: &str, asset: Asset, settings: &Settings) -> Self {
+        Self {
+            symbol: symbol.into(),
+            asset,
+            quote: settings.quote && !settings.momentum_only(symbol),
+            quotes: [None, None],
+            taker: None,
+            regime: Regime::Idle,
+            before_idle: Regime::Maker,
+            unwinding: false,
+            stop_unwind: false,
+            trend: None,
+            trend_ms: 0,
+            cooling_until_ms: 0,
+            last_score: None,
+            open: false,
+            mids: VecDeque::new(),
+            volatile_until_ms: 0,
+            volatile: false,
+            crowded: (false, false),
+            fills: 0,
+            stops: 0,
+        }
+    }
+
+    fn slot_of(&self, client_id: Option<&str>) -> Option<usize> {
+        let id = client_id?;
+        self.quotes.iter().position(|q| q.as_ref().is_some_and(|q| q.client_id == id))
+    }
+
+    fn is_taker(&self, client_id: Option<&str>) -> bool {
+        client_id.is_some_and(|id| self.taker.as_ref().is_some_and(|t| t.client_id == id))
+    }
+
+    fn owns(&self, client_id: Option<&str>) -> bool {
+        self.is_taker(client_id) || self.slot_of(client_id).is_some()
+    }
+
+    fn free(&mut self, client_id: Option<&str>) {
+        if self.is_taker(client_id) {
+            self.taker = None;
+        } else if let Some(at) = self.slot_of(client_id) {
+            self.quotes[at] = None;
+        }
+    }
+
+    /// Record the mid (at most once a second) and, when its high-to-low swing over
+    /// `vol_window_secs` reaches `vol_pull_bps`, pull the quotes for `vol_cooldown_secs`.
+    fn update_swing(&mut self, s: &Settings, mid: Decimal, now_ms: u64) {
+        if s.vol_pull_bps <= Decimal::ZERO {
+            return;
+        }
+        if self.mids.back().is_none_or(|(at, _)| now_ms >= at.saturating_add(1_000)) {
+            self.mids.push_back((now_ms, mid));
+        }
+        let window = s.vol_window_secs.saturating_mul(1_000);
+        while self.mids.front().is_some_and(|(at, _)| now_ms.saturating_sub(*at) > window) {
+            self.mids.pop_front();
+        }
+        let hi = self.mids.iter().map(|(_, m)| *m).max();
+        let lo = self.mids.iter().map(|(_, m)| *m).min();
+        let swing = hi
+            .zip(lo)
+            .and_then(|(h, l)| h.checked_sub(l))
+            .and_then(|gap| gap.checked_mul(Decimal::from(10_000)))
+            .and_then(|g| g.checked_div(mid));
+        if swing.is_some_and(|sw| sw >= s.vol_pull_bps) {
+            self.volatile_until_ms =
+                now_ms.saturating_add(s.vol_cooldown_secs.saturating_mul(1_000));
+        }
+    }
+
+    /// Whether a long, and a short, would join a crowded trade now.
+    fn crowding(&self, s: &Settings, view: &View<'_>, market: &MarketView) -> (bool, bool) {
+        let mut long = false;
+        let mut short = false;
+        if self.asset.is_crypto()
+            && s.greed_max < Decimal::ONE_HUNDRED
+            && let Some(fng) = view.signal(FNG).filter(|v| !v.stale)
+        {
+            let fear_min = Decimal::ONE_HUNDRED.saturating_sub(s.greed_max);
+            long |= fng.value >= s.greed_max;
+            short |= fng.value <= fear_min;
+        }
+        if s.funding_max_bps > Decimal::ZERO
+            && let Some(rate) = market.funding_rate
+            && let Some(rate_bps) = rate.checked_mul(Decimal::from(10_000))
+        {
+            let neg = Decimal::ZERO.saturating_sub(s.funding_max_bps);
+            long |= rate_bps >= s.funding_max_bps;
+            short |= rate_bps <= neg;
+        }
+        (long, short)
+    }
+
+    fn spread_bps(&self, s: &Settings) -> Decimal {
+        if self.regime == Regime::WideMaker { s.closed_spread_bps } else { s.open_spread_bps }
+    }
+
+    /// The exponential average of the mid, with time constant `trend_secs`.
+    fn update_trend(&mut self, s: &Settings, mid: Decimal, now_ms: u64) {
+        let Some(prev) = self.trend else {
+            self.trend = Some(mid);
+            self.trend_ms = now_ms;
+            return;
+        };
+        let dt = now_ms.saturating_sub(self.trend_ms);
+        let tau = s.trend_secs.saturating_mul(1_000).max(1);
+        let alpha = Decimal::from(dt)
+            .checked_div(Decimal::from(tau))
+            .unwrap_or(Decimal::ONE)
+            .min(Decimal::ONE);
+        let next = mid
+            .checked_sub(prev)
+            .and_then(|gap| gap.checked_mul(alpha))
+            .and_then(|m| prev.checked_add(m));
+        if let Some(next) = next {
+            self.trend = Some(next);
+            self.trend_ms = now_ms;
+        }
+    }
+
+    /// Whether the position's loss from entry has passed `stop_loss_pct`, whatever mode it is in.
+    fn stopped(s: &Settings, market: &MarketView, mid: Decimal) -> bool {
+        let Some(entry) = market.avg_entry.filter(|e| *e > Decimal::ZERO) else { return false };
+        let Some(room) = entry.checked_mul(s.stop_loss_pct) else { return false };
+        // Every position, in every mode: one held through a market close, or built up by quoting,
+        // is protected the same as a momentum entry.
+        match market.position.cmp(&Decimal::ZERO) {
+            std::cmp::Ordering::Greater => entry.checked_sub(room).is_some_and(|x| mid <= x),
+            std::cmp::Ordering::Less => entry.checked_add(room).is_some_and(|x| mid >= x),
+            std::cmp::Ordering::Equal => false,
+        }
+    }
+
+    /// Cancel every resting quote (by client id); each side frees when the venue confirms.
+    fn cancel_quotes(&mut self, now_ms: u64) -> Vec<Intent> {
+        let mut out = Vec::new();
+        for q in self.quotes.iter_mut().flatten() {
+            if q.cancelling {
+                continue;
+            }
+            q.cancelling = true;
+            q.sent_ms = now_ms;
+            out.push(cancel(&self.symbol, &q.client_id));
+        }
+        out
+    }
+}
+
+fn cancel(symbol: &str, client_id: &str) -> Intent {
+    // By client id: the order id stays empty.
+    Intent::on(
+        BULLET,
+        ExchangeIntent::Cancel(CancelOrder {
+            symbol: symbol.into(),
+            order_id: String::new(),
+            client_id: Some(client_id.into()),
+        }),
+    )
+}
+
+/// The order size and the largest position on a market at `mid`, in its coins.
+#[derive(Debug, Clone, Copy)]
+struct Sizes {
+    order: Decimal,
+    max: Decimal,
+}
+
+#[derive(Debug)]
+pub struct NewsRegime {
+    settings: Settings,
+    books: Vec<Book>,
+    started_ms: u64,
+    next_id: u64,
 }
 
 fn slot(side: Side) -> usize {
@@ -219,128 +450,41 @@ impl NewsRegime {
         format!("{}-{}", self.started_ms, self.next_id)
     }
 
+    /// The first market's mode (the only one's, on one market).
     #[must_use]
     pub fn regime(&self) -> Regime {
-        self.regime
+        self.books.first().map_or(Regime::Idle, |b| b.regime)
     }
 
-    /// Record the mid (at most once a second) and, when its high-to-low swing over
-    /// `vol_window_secs` reaches `vol_pull_bps`, pull the quotes for `vol_cooldown_secs`.
-    fn update_swing(&mut self, mid: Decimal, now_ms: u64) {
-        if self.settings.vol_pull_bps <= Decimal::ZERO {
-            return;
-        }
-        if self.mids.back().is_none_or(|(at, _)| now_ms >= at.saturating_add(1_000)) {
-            self.mids.push_back((now_ms, mid));
-        }
-        let window = self.settings.vol_window_secs.saturating_mul(1_000);
-        while self.mids.front().is_some_and(|(at, _)| now_ms.saturating_sub(*at) > window) {
-            self.mids.pop_front();
-        }
-        let hi = self.mids.iter().map(|(_, m)| *m).max();
-        let lo = self.mids.iter().map(|(_, m)| *m).min();
-        let swing = hi
-            .zip(lo)
-            .and_then(|(h, l)| h.checked_sub(l))
-            .and_then(|gap| gap.checked_mul(Decimal::from(10_000)))
-            .and_then(|g| g.checked_div(mid));
-        if swing.is_some_and(|s| s >= self.settings.vol_pull_bps) {
-            self.volatile_until_ms =
-                now_ms.saturating_add(self.settings.vol_cooldown_secs.saturating_mul(1_000));
-        }
+    /// `symbol`'s mode, if it trades it.
+    #[must_use]
+    pub fn regime_of(&self, symbol: &str) -> Option<Regime> {
+        self.books.iter().find(|b| b.symbol == symbol).map(|b| b.regime)
     }
 
-    /// Whether a long, and a short, would join a crowded trade now.
-    fn crowding(&self, view: &View<'_>, market: &MarketView) -> (bool, bool) {
-        let mut long = false;
-        let mut short = false;
-        if self.settings.asset.is_crypto()
-            && self.settings.greed_max < Decimal::ONE_HUNDRED
-            && let Some(fng) = view.signal(FNG).filter(|v| !v.stale)
-        {
-            let fear_min = Decimal::ONE_HUNDRED.saturating_sub(self.settings.greed_max);
-            long |= fng.value >= self.settings.greed_max;
-            short |= fng.value <= fear_min;
+    /// The order size and largest position on `market` at `mid`: dollars over the mid on its step,
+    /// or the coin settings.
+    fn sizes(&self, market: &MarketView, mid: Decimal) -> Option<Sizes> {
+        let s = &self.settings;
+        if !s.in_dollars() {
+            return Some(Sizes { order: s.order_size, max: s.max_position });
         }
-        if self.settings.funding_max_bps > Decimal::ZERO
-            && let Some(rate) = market.funding_rate
-            && let Some(rate_bps) = rate.checked_mul(Decimal::from(10_000))
-        {
-            let neg = Decimal::ZERO.saturating_sub(self.settings.funding_max_bps);
-            long |= rate_bps >= self.settings.funding_max_bps;
-            short |= rate_bps <= neg;
-        }
-        (long, short)
-    }
-
-    fn spread_bps(&self) -> Decimal {
-        if self.regime == Regime::WideMaker {
-            self.settings.closed_spread_bps
-        } else {
-            self.settings.open_spread_bps
-        }
-    }
-
-    /// The exponential average of the mid, with time constant `trend_secs`.
-    fn update_trend(&mut self, mid: Decimal, now_ms: u64) {
-        let Some(prev) = self.trend else {
-            self.trend = Some(mid);
-            self.trend_ms = now_ms;
-            return;
-        };
-        let dt = now_ms.saturating_sub(self.trend_ms);
-        let tau = self.settings.trend_secs.saturating_mul(1_000).max(1);
-        let alpha = Decimal::from(dt)
-            .checked_div(Decimal::from(tau))
-            .unwrap_or(Decimal::ONE)
-            .min(Decimal::ONE);
-        let next = mid
-            .checked_sub(prev)
-            .and_then(|gap| gap.checked_mul(alpha))
-            .and_then(|m| prev.checked_add(m));
-        if let Some(next) = next {
-            self.trend = Some(next);
-            self.trend_ms = now_ms;
-        }
-    }
-
-    /// Whether the position's loss from entry has passed `stop_loss_pct`, whatever mode it is in.
-    fn stopped(&self, market: &MarketView, mid: Decimal) -> bool {
-        let Some(entry) = market.avg_entry.filter(|e| *e > Decimal::ZERO) else { return false };
-        let Some(room) = entry.checked_mul(self.settings.stop_loss_pct) else { return false };
-        // Every position, in every mode: one held through a market close, or built up by quoting,
-        // is protected the same as a momentum entry.
-        match market.position.cmp(&Decimal::ZERO) {
-            std::cmp::Ordering::Greater => entry.checked_sub(room).is_some_and(|s| mid <= s),
-            std::cmp::Ordering::Less => entry.checked_add(room).is_some_and(|s| mid >= s),
-            std::cmp::Ordering::Equal => false,
-        }
-    }
-
-    /// Cancel every resting quote (by client id); each side frees when the venue confirms.
-    fn cancel_quotes(&mut self, symbol: &str, now_ms: u64) -> Vec<Intent> {
-        let mut out = Vec::new();
-        for q in self.quotes.iter_mut().flatten() {
-            if q.cancelling {
-                continue;
-            }
-            q.cancelling = true;
-            q.sent_ms = now_ms;
-            out.push(Intent::on(
-                BULLET,
-                ExchangeIntent::Cancel(CancelOrder {
-                    symbol: symbol.into(),
-                    order_id: String::new(),
-                    client_id: Some(q.client_id.clone()),
-                }),
-            ));
-        }
-        out
+        let step = market.facts.step_size;
+        let order = on_step(s.order_usd.checked_div(mid)?, step)?;
+        let max = on_step(s.max_usd.checked_div(mid)?, step)?;
+        Some(Sizes { order, max: max.max(order) })
     }
 
     /// One taker order toward `target` position, if none is in flight and the gap is a step or more.
-    fn take(&mut self, market: &MarketView, target: Decimal, now_ms: u64) -> Vec<Intent> {
-        if self.taker.is_some() {
+    fn take(
+        &mut self,
+        b: usize,
+        market: &MarketView,
+        target: Decimal,
+        max: Decimal,
+        now_ms: u64,
+    ) -> Vec<Intent> {
+        if self.books[b].taker.is_some() {
             return Vec::new();
         }
         let Some(book) = market.book() else { return Vec::new() };
@@ -351,8 +495,9 @@ impl NewsRegime {
         };
         let Some(gap) = target.checked_sub(market.position) else { return Vec::new() };
         let side = if gap > Decimal::ZERO { Side::Buy } else { Side::Sell };
-        let Some(qty) = on_step(gap.abs().min(self.settings.max_position), market.facts.step_size)
-        else {
+        // A close takes the whole position; an entry at most the largest position.
+        let cap = if target == Decimal::ZERO { gap.abs() } else { gap.abs().min(max) };
+        let Some(qty) = on_step(cap, market.facts.step_size) else {
             return Vec::new();
         };
         if qty <= Decimal::ZERO {
@@ -392,7 +537,7 @@ impl NewsRegime {
         // A move to flat is a close: it may never open the other way.
         let reduce_only = target == Decimal::ZERO;
         let client_id = self.next_client_id();
-        self.taker = Some(Taker {
+        self.books[b].taker = Some(Taker {
             client_id: client_id.clone(),
             quantity: qty,
             filled: Decimal::ZERO,
@@ -413,10 +558,20 @@ impl NewsRegime {
         )]
     }
 
-    /// The maker quotes at the regime's spread. At `max_position` only the side that shrinks the
-    /// position is quoted.
-    fn quote(&mut self, market: &MarketView, mid: Decimal, now_ms: u64) -> Vec<Intent> {
-        let spread = self.spread_bps();
+    /// The maker quotes at the regime's spread. At the largest position only the side that shrinks
+    /// it is quoted.
+    fn quote(
+        &mut self,
+        b: usize,
+        market: &MarketView,
+        mid: Decimal,
+        sizes: Sizes,
+        now_ms: u64,
+    ) -> Vec<Intent> {
+        if sizes.order <= Decimal::ZERO {
+            return Vec::new();
+        }
+        let spread = self.books[b].spread_bps(&self.settings);
         let Some(spacing) = bps(mid, spread) else { return Vec::new() };
         let Some(half) = spacing.checked_div(Decimal::TWO) else { return Vec::new() };
         let mut out = Vec::new();
@@ -435,32 +590,27 @@ impl NewsRegime {
             };
             let Some(target) = target.filter(|p| *p > Decimal::ZERO) else { continue };
             let after = match side {
-                Side::Buy => market.position.checked_add(self.settings.order_size),
-                Side::Sell => market.position.checked_sub(self.settings.order_size),
+                Side::Buy => market.position.checked_add(sizes.order),
+                Side::Sell => market.position.checked_sub(sizes.order),
             };
-            let room = after.is_some_and(|p| {
-                p.abs() <= self.settings.max_position || p.abs() < market.position.abs()
-            });
-            match &mut self.quotes[slot(side)] {
+            let room =
+                after.is_some_and(|p| p.abs() <= sizes.max || p.abs() < market.position.abs());
+            let resting = self.books[b].quotes[slot(side)].clone();
+            match resting {
                 Some(q)
                     if !q.cancelling
                         && q.price.checked_sub(target).is_some_and(|gap| gap.abs() >= half) =>
                 {
-                    q.cancelling = true;
-                    q.sent_ms = now_ms;
-                    out.push(Intent::on(
-                        BULLET,
-                        ExchangeIntent::Cancel(CancelOrder {
-                            symbol: market.symbol.clone(),
-                            order_id: String::new(),
-                            client_id: Some(q.client_id.clone()),
-                        }),
-                    ));
+                    if let Some(r) = self.books[b].quotes[slot(side)].as_mut() {
+                        r.cancelling = true;
+                        r.sent_ms = now_ms;
+                    }
+                    out.push(cancel(&market.symbol, &q.client_id));
                 }
                 None if room => {
                     let client_id = self.next_client_id();
-                    let quantity = self.settings.order_size;
-                    self.quotes[slot(side)] = Some(Quote {
+                    let quantity = sizes.order;
+                    self.books[b].quotes[slot(side)] = Some(Quote {
                         client_id: client_id.clone(),
                         price: target,
                         quantity,
@@ -488,92 +638,96 @@ impl NewsRegime {
         out
     }
 
-    /// Walk the tree and act on the mode it lands on.
-    fn step(&mut self, view: &View<'_>) -> Vec<Intent> {
-        let (Some(bullet), Some(market)) = (view.exchange(BULLET), view.sole_market(BULLET)) else {
-            return Vec::new();
-        };
+    /// Walk market `b`'s tree and act on the mode it lands on.
+    fn step(&mut self, b: usize, view: &View<'_>) -> Vec<Intent> {
+        let Some(bullet) = view.exchange(BULLET) else { return Vec::new() };
+        let Some(market) = bullet.market(&self.books[b].symbol) else { return Vec::new() };
         let now = view.now_ms;
         let mid = market.book().and_then(OrderBook::midpoint);
         let Some(mid) = mid.filter(|_| bullet.venue_halt.is_none() && bullet.path_stop.is_none())
         else {
-            if self.regime == Regime::Idle {
+            let book = &mut self.books[b];
+            if book.regime == Regime::Idle {
                 return Vec::new();
             }
-            self.before_idle = self.regime;
-            self.regime = Regime::Idle;
-            return self.cancel_quotes(&market.symbol, now);
+            book.before_idle = book.regime;
+            book.regime = Regime::Idle;
+            return book.cancel_quotes(now);
         };
-        self.update_trend(mid, now);
-        self.update_swing(mid, now);
-        let (ai, news) = self.settings.asset.signals();
-        self.last_score = tree::score(view.signal(ai), view.signal(news), self.settings.ai_weight);
-        self.open = hours::is_open(self.settings.asset, now);
-        self.crowded = self.crowding(view, market);
-        self.volatile = now < self.volatile_until_ms;
+        let Some(sizes) = self.sizes(market, mid) else { return Vec::new() };
+        let s = &self.settings;
+        let book = &mut self.books[b];
+        book.update_trend(s, mid, now);
+        book.update_swing(s, mid, now);
+        let (ai, news) = book.asset.signals();
+        book.last_score = tree::score(view.signal(ai), view.signal(news), s.ai_weight);
+        book.open = hours::is_open(book.asset, now);
+        book.crowded = book.crowding(s, view, market);
+        book.volatile = now < book.volatile_until_ms;
 
         let mut stop_fired = false;
-        if !self.stop_unwind && self.stopped(market, mid) {
-            self.stops = self.stops.saturating_add(1);
-            self.cooling_until_ms =
-                now.saturating_add(self.settings.cooldown_secs.saturating_mul(1_000));
-            self.regime = Regime::Maker;
-            self.unwinding = true;
-            self.stop_unwind = true;
+        if !book.stop_unwind && Book::stopped(s, market, mid) {
+            book.stops = book.stops.saturating_add(1);
+            book.cooling_until_ms = now.saturating_add(s.cooldown_secs.saturating_mul(1_000));
+            book.regime = Regime::Maker;
+            book.unwinding = true;
+            book.stop_unwind = true;
             stop_fired = true;
         }
         // Back from idle, it carries on in the mode it was in (a momentum long stays held).
-        if self.regime == Regime::Idle {
-            self.regime = self.before_idle;
+        if book.regime == Regime::Idle {
+            book.regime = book.before_idle;
         }
-        let current = self.regime;
+        let current = book.regime;
         let next = tree::decide(
-            &self.settings,
+            s,
             &Inputs {
-                open: self.open,
-                score: self.last_score,
+                open: book.open,
+                score: book.last_score,
                 mid,
-                trend: self.trend,
+                trend: book.trend,
                 current,
-                cooling: now < self.cooling_until_ms,
-                volatile: self.volatile,
-                crowded_long: self.crowded.0,
-                crowded_short: self.crowded.1,
+                cooling: now < book.cooling_until_ms,
+                volatile: book.volatile,
+                crowded_long: book.crowded.0,
+                crowded_short: book.crowded.1,
+                quote: book.quote,
             },
         );
 
         let mut out = Vec::new();
         if stop_fired {
-            out.extend(self.cancel_quotes(&market.symbol, now));
+            out.extend(book.cancel_quotes(now));
         }
-        if next != self.regime {
-            if matches!(self.regime, Regime::Long | Regime::Short) && next.is_maker() {
-                self.unwinding = true;
+        if next != book.regime {
+            if matches!(book.regime, Regime::Long | Regime::Short) && next.is_maker() {
+                book.unwinding = true;
             }
             if matches!(next, Regime::Long | Regime::Short) {
-                self.unwinding = false;
+                book.unwinding = false;
             }
-            out.extend(self.cancel_quotes(&market.symbol, now));
-            self.regime = next;
+            out.extend(book.cancel_quotes(now));
+            book.regime = next;
         }
 
-        match self.regime {
-            Regime::Long => out.extend(self.take(market, self.settings.max_position, now)),
+        match book.regime {
+            Regime::Long => out.extend(self.take(b, market, sizes.max, sizes.max, now)),
             Regime::Short => {
-                let target =
-                    Decimal::ZERO.checked_sub(self.settings.max_position).unwrap_or(Decimal::ZERO);
-                out.extend(self.take(market, target, now));
+                let target = Decimal::ZERO.checked_sub(sizes.max).unwrap_or(Decimal::ZERO);
+                out.extend(self.take(b, market, target, sizes.max, now));
             }
             Regime::Maker | Regime::WideMaker | Regime::Standby => {
-                if self.unwinding && market.position == Decimal::ZERO {
-                    self.unwinding = false;
-                    self.stop_unwind = false;
+                if book.unwinding && market.position == Decimal::ZERO {
+                    book.unwinding = false;
+                    book.stop_unwind = false;
                 }
                 // A stop closes the position at once, even while the home market is closed.
-                if self.unwinding && (self.open || self.stop_unwind) {
-                    out.extend(self.take(market, Decimal::ZERO, now));
-                } else if self.regime != Regime::Standby {
-                    out.extend(self.quote(market, mid, now));
+                let close = book.unwinding && (book.open || book.stop_unwind);
+                let quoting = book.regime != Regime::Standby;
+                if close {
+                    out.extend(self.take(b, market, Decimal::ZERO, sizes.max, now));
+                } else if quoting {
+                    out.extend(self.quote(b, market, mid, sizes, now));
                 }
             }
             Regime::Idle => {}
@@ -581,21 +735,22 @@ impl NewsRegime {
         out
     }
 
-    fn slot_of(&self, client_id: Option<&str>) -> Option<usize> {
-        let id = client_id?;
-        self.quotes.iter().position(|q| q.as_ref().is_some_and(|q| q.client_id == id))
-    }
-
-    fn is_taker(&self, client_id: Option<&str>) -> bool {
-        client_id.is_some_and(|id| self.taker.as_ref().is_some_and(|t| t.client_id == id))
-    }
-
-    fn free(&mut self, client_id: Option<&str>) {
-        if self.is_taker(client_id) {
-            self.taker = None;
-        } else if let Some(at) = self.slot_of(client_id) {
-            self.quotes[at] = None;
+    /// Every market's step, at most 64 intents in all.
+    fn step_all(&mut self, view: &View<'_>) -> Vec<Intent> {
+        let mut out = Vec::new();
+        for b in 0..self.books.len() {
+            out.extend(self.step(b, view));
         }
+        out.truncate(MAX_INTENTS);
+        out
+    }
+
+    fn book_of_symbol(&self, symbol: &str) -> Option<usize> {
+        self.books.iter().position(|b| b.symbol == symbol)
+    }
+
+    fn book_of_order(&self, client_id: Option<&str>) -> Option<usize> {
+        self.books.iter().position(|b| b.owns(client_id))
     }
 
     /// A fresh venue read settles orders sent long enough before it: listed ones rest, missing
@@ -606,44 +761,53 @@ impl NewsRegime {
             return;
         };
         let listed = |id: &str| open.iter().any(|o| o.client_id.as_deref() == Some(id));
-        for q in &mut self.quotes {
-            let Some(quote) = q.as_mut() else { continue };
-            if read_ms < quote.sent_ms.saturating_add(LIST_LAG_MS) {
-                continue;
+        for book in &mut self.books {
+            for q in &mut book.quotes {
+                let Some(quote) = q.as_mut() else { continue };
+                if read_ms < quote.sent_ms.saturating_add(LIST_LAG_MS) {
+                    continue;
+                }
+                if listed(&quote.client_id) {
+                    quote.cancelling = false;
+                } else {
+                    *q = None;
+                }
             }
-            if listed(&quote.client_id) {
-                quote.cancelling = false;
-            } else {
-                *q = None;
+            if let Some(t) = &book.taker
+                && read_ms >= t.sent_ms.saturating_add(LIST_LAG_MS)
+                && !listed(&t.client_id)
+            {
+                book.taker = None;
             }
-        }
-        if let Some(t) = &self.taker
-            && read_ms >= t.sent_ms.saturating_add(LIST_LAG_MS)
-            && !listed(&t.client_id)
-        {
-            self.taker = None;
         }
     }
 
-    fn on_market(&mut self, event: &MarketEvent, view: &View<'_>) -> Vec<Intent> {
+    fn on_market(&mut self, symbol: &str, event: &MarketEvent, view: &View<'_>) -> Vec<Intent> {
         match event {
-            MarketEvent::Book => self.step(view),
+            MarketEvent::Book => match self.book_of_symbol(symbol) {
+                Some(b) => self.step(b, view),
+                None => Vec::new(),
+            },
             MarketEvent::Fill(trade) => {
-                self.fills = self.fills.saturating_add(1);
                 let id = trade.client_id.as_deref();
-                if self.is_taker(id) {
-                    if let Some(t) = self.taker.as_mut() {
+                let Some(b) = self.book_of_symbol(symbol).or_else(|| self.book_of_order(id)) else {
+                    return Vec::new();
+                };
+                let book = &mut self.books[b];
+                book.fills = book.fills.saturating_add(1);
+                if book.is_taker(id) {
+                    if let Some(t) = book.taker.as_mut() {
                         t.filled = t.filled.saturating_add(trade.quantity);
                         if t.filled >= t.quantity {
-                            self.taker = None;
+                            book.taker = None;
                         }
                     }
-                } else if let Some(at) = self.slot_of(id)
-                    && let Some(q) = self.quotes[at].as_mut()
+                } else if let Some(at) = book.slot_of(id)
+                    && let Some(q) = book.quotes[at].as_mut()
                 {
                     q.filled = q.filled.saturating_add(trade.quantity);
                     if q.filled >= q.quantity {
-                        self.quotes[at] = None;
+                        book.quotes[at] = None;
                     }
                 }
                 Vec::new()
@@ -654,69 +818,115 @@ impl NewsRegime {
                     OrderStatus::Cancelled | OrderStatus::Rejected | OrderStatus::Filled
                 ) =>
             {
-                self.free(order.client_id.as_deref());
-                self.step(view)
+                let id = order.client_id.as_deref();
+                let Some(b) = self.book_of_order(id) else { return Vec::new() };
+                self.books[b].free(id);
+                self.step(b, view)
             }
             MarketEvent::Order(_) | MarketEvent::Mark(_) => Vec::new(),
         }
     }
 }
 
+/// The most intents one call may return.
+const MAX_INTENTS: usize = 64;
+
 impl StrategyAdapter for NewsRegime {
     type Report = Report;
 
     fn start(&mut self, view: &View<'_>) -> Result<Vec<Intent>, StrategyError> {
         self.started_ms = view.now_ms;
-        Ok(self.step(view))
+        let Some(bullet) = view.exchange(BULLET) else {
+            return Err(StrategyError("news-regime: no Bullet market".into()));
+        };
+        let symbols: Vec<String> = bullet.markets.iter().map(|m| m.symbol.clone()).collect();
+        if symbols.is_empty() {
+            return Err(StrategyError("news-regime: give it a market to trade".into()));
+        }
+        if symbols.len() > 1 && !self.settings.in_dollars() {
+            return Err(StrategyError(
+                "news-regime: on several markets, size in dollars: set order_usd and max_usd"
+                    .into(),
+            ));
+        }
+        let mut books = Vec::new();
+        for symbol in &symbols {
+            let asset = Asset::of_symbol(symbol).or(if symbols.len() == 1 {
+                self.settings.asset
+            } else {
+                None
+            });
+            let Some(asset) = asset else {
+                return Err(StrategyError(format!(
+                    "news-regime: {symbol} is not one it knows; it trades GOLD-USD, NVDA-USD, \
+                     MU-USD and ZEC-USD"
+                )));
+            };
+            books.push(Book::new(symbol, asset, &self.settings));
+        }
+        self.books = books;
+        Ok(self.step_all(view))
     }
 
     fn on_event(&mut self, event: &Event, view: &View<'_>) -> Vec<Intent> {
         match event {
-            Event::Market { exchange, event, .. } if exchange == BULLET => {
-                self.on_market(event, view)
+            Event::Market { exchange, symbol, event } if exchange == BULLET => {
+                self.on_market(symbol, event, view)
             }
             Event::Tick => {
                 self.reconcile(view);
-                self.step(view)
+                self.step_all(view)
             }
-            Event::Signal(_) => self.step(view),
+            Event::Signal(_) => self.step_all(view),
             Event::Outcome {
                 intent: Intent::On { intent: ExchangeIntent::Place(order), .. },
                 result,
             } if !result.success => {
-                self.free(order.client_id.as_deref());
+                let id = order.client_id.as_deref();
+                if let Some(b) = self.book_of_order(id) {
+                    self.books[b].free(id);
+                }
                 Vec::new()
             }
             _ => Vec::new(),
         }
     }
 
-    fn stop(&mut self, view: &View<'_>) -> Vec<Intent> {
-        self.quotes = [None, None];
-        self.taker = None;
-        let symbol = view.sole_market(BULLET).map(|m| m.symbol.clone());
-        vec![Intent::on(BULLET, ExchangeIntent::CancelAll(symbol))]
+    fn stop(&mut self, _view: &View<'_>) -> Vec<Intent> {
+        for book in &mut self.books {
+            book.quotes = [None, None];
+            book.taker = None;
+        }
+        vec![Intent::on(BULLET, ExchangeIntent::CancelAll(None))]
     }
 
     fn report(&self) -> Report {
         Report {
-            regime: self.regime.name(),
-            open: self.open,
-            score: self.last_score,
-            trend: self.trend,
-            fills: self.fills,
-            stops: self.stops,
-            volatile: self.volatile,
-            crowded_long: self.crowded.0,
-            crowded_short: self.crowded.1,
+            markets: self
+                .books
+                .iter()
+                .map(|b| MarketReport {
+                    symbol: b.symbol.clone(),
+                    regime: b.regime.name(),
+                    open: b.open,
+                    score: b.last_score,
+                    trend: b.trend,
+                    fills: b.fills,
+                    stops: b.stops,
+                    volatile: b.volatile,
+                    crowded_long: b.crowded.0,
+                    crowded_short: b.crowded.1,
+                })
+                .collect(),
         }
     }
 }
 
-/// What the owner's page shows.
+/// One market on the owner's page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[expect(clippy::struct_excessive_bools, reason = "each flag is one field on the owner's page")]
-pub struct Report {
+pub struct MarketReport {
+    pub symbol: String,
     pub regime: &'static str,
     pub open: bool,
     pub score: Option<Decimal>,
@@ -728,29 +938,57 @@ pub struct Report {
     pub crowded_short: bool,
 }
 
+/// What the owner's page shows: every market.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Report {
+    pub markets: Vec<MarketReport>,
+}
+
+impl Report {
+    /// The first market's (the only one's, on one market).
+    #[must_use]
+    pub fn first(&self) -> Option<&MarketReport> {
+        self.markets.first()
+    }
+
+    /// `symbol`'s.
+    #[must_use]
+    pub fn of(&self, symbol: &str) -> Option<&MarketReport> {
+        self.markets.iter().find(|m| m.symbol == symbol)
+    }
+}
+
 impl StrategyReport for Report {
     fn headline(&self) -> String {
-        let score = self
-            .score
-            .map_or_else(|| "no fresh news".to_owned(), |s| format!("news {}", s.round_dp(2)));
-        format!("{}, {score}, {} fills", self.regime, self.fills)
+        let mut line = String::new();
+        for (i, m) in self.markets.iter().enumerate() {
+            if i > 0 {
+                line.push_str("; ");
+            }
+            let score =
+                m.score.map_or_else(|| "no news".to_owned(), |s| format!("news {}", s.round_dp(2)));
+            let _ = write!(line, "{} {}, {score}, {} fills", m.symbol, m.regime, m.fills);
+        }
+        line
     }
 
     fn fields(&self) -> Vec<ReportField> {
-        let mut out = vec![
-            ReportField::text("regime", self.regime),
-            ReportField::flag("market_open", self.open),
-            ReportField::number("fills", Decimal::from(self.fills)),
-            ReportField::number("stops", Decimal::from(self.stops)),
-            ReportField::flag("volatile", self.volatile),
-            ReportField::flag("crowded_long", self.crowded_long),
-            ReportField::flag("crowded_short", self.crowded_short),
-        ];
-        if let Some(s) = self.score {
-            out.push(ReportField::number("news_score", s.round_dp(3)));
-        }
-        if let Some(t) = self.trend {
-            out.push(ReportField::number("trend", t.round_dp(4)));
+        let mut out = Vec::new();
+        for m in &self.markets {
+            let key = m.symbol.split('-').next().unwrap_or(&m.symbol).to_ascii_lowercase();
+            out.push(ReportField::text(format!("{key}_regime"), m.regime));
+            out.push(ReportField::flag(format!("{key}_market_open"), m.open));
+            out.push(ReportField::number(format!("{key}_fills"), Decimal::from(m.fills)));
+            out.push(ReportField::number(format!("{key}_stops"), Decimal::from(m.stops)));
+            out.push(ReportField::flag(format!("{key}_volatile"), m.volatile));
+            out.push(ReportField::flag(format!("{key}_crowded_long"), m.crowded_long));
+            out.push(ReportField::flag(format!("{key}_crowded_short"), m.crowded_short));
+            if let Some(s) = m.score {
+                out.push(ReportField::number(format!("{key}_news_score"), s.round_dp(3)));
+            }
+            if let Some(t) = m.trend {
+                out.push(ReportField::number(format!("{key}_trend"), t.round_dp(4)));
+            }
         }
         out
     }
@@ -762,11 +1000,20 @@ impl FromSettings for NewsRegime {
             .map_err(|e| StrategyError(format!("news-regime settings: {e}")))?;
         let err = |m: &str| Err(StrategyError(format!("news-regime: {m}")));
         let max_bps = Decimal::from(5_000);
-        if s.order_size <= Decimal::ZERO {
-            return err("order_size must be above 0");
-        }
-        if s.max_position < s.order_size {
-            return err("max_position must be at least order_size");
+        if s.in_dollars() {
+            if s.max_usd < s.order_usd {
+                return err("max_usd must be at least order_usd");
+            }
+        } else {
+            if s.order_usd < Decimal::ZERO {
+                return err("order_usd must be 0 (coins) or above");
+            }
+            if s.order_size <= Decimal::ZERO {
+                return err("order_size must be above 0");
+            }
+            if s.max_position < s.order_size {
+                return err("max_position must be at least order_size");
+            }
         }
         for (name, v) in
             [("closed_spread_bps", s.closed_spread_bps), ("open_spread_bps", s.open_spread_bps)]
@@ -803,28 +1050,14 @@ impl FromSettings for NewsRegime {
         if s.funding_max_bps < Decimal::ZERO {
             return err("funding_max_bps must be 0 (off) or above");
         }
-        Ok(Self {
-            settings: s,
-            quotes: [None, None],
-            taker: None,
-            regime: Regime::Idle,
-            before_idle: Regime::Maker,
-            unwinding: false,
-            stop_unwind: false,
-            trend: None,
-            trend_ms: 0,
-            cooling_until_ms: 0,
-            last_score: None,
-            open: false,
-            mids: VecDeque::new(),
-            volatile_until_ms: 0,
-            volatile: false,
-            crowded: (false, false),
-            started_ms: 0,
-            next_id: 0,
-            fills: 0,
-            stops: 0,
-        })
+        for name in s.momentum_only.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+            if Asset::of_symbol(&name.to_ascii_uppercase()).is_none() {
+                return err(&format!(
+                    "momentum_only: {name} is not GOLD-USD, NVDA-USD, MU-USD or ZEC-USD"
+                ));
+            }
+        }
+        Ok(Self { settings: s, books: Vec::new(), started_ms: 0, next_id: 0 })
     }
 }
 
@@ -840,36 +1073,54 @@ impl Describe for NewsRegime {
         let one = Decimal::ONE;
         let neg = Decimal::NEGATIVE_ONE;
         Descriptor {
-            summary: "Gold, Nvidia, Micron or Zcash by a decision tree: wide market making while \
-                      the home market is closed, momentum on strong news with the trend, a tighter \
-                      maker otherwise; quotes pulled on sharp swings, crowded trades skipped."
+            summary: "Gold, Nvidia, Micron and Zcash in one instance, each by a decision tree: \
+                      wide market making while its home market is closed, momentum on strong news \
+                      with the trend, a tighter maker otherwise; quotes pulled on sharp swings, \
+                      crowded trades skipped."
                 .into(),
             settings: vec![
-                SettingSpec::choice(
-                    "asset",
-                    &["gold", "nvda", "mu", "zec"],
-                    0,
-                    "Gold (COMEX hours), Nvidia or Micron (Nasdaq hours), or Zcash (24/7).",
+                SettingSpec::decimal(
+                    "order_usd",
+                    Decimal::ZERO,
+                    Range::new(Decimal::ZERO, Decimal::from(100_000)),
+                    "Each maker order in dollars, on every market; 0: order_size in coins.",
                 )
-                .required(),
+                .tier(Tier::Limit)
+                .loosening(Loosening::Up),
+                SettingSpec::decimal(
+                    "max_usd",
+                    Decimal::ZERO,
+                    Range::new(Decimal::ZERO, Decimal::from(1_000_000)),
+                    "Largest position in dollars on each market (the momentum target); 0: \
+                     max_position in coins.",
+                )
+                .tier(Tier::Limit)
+                .loosening(Loosening::Up),
                 SettingSpec::decimal(
                     "order_size",
                     Decimal::new(1, 2),
                     Range::default(),
-                    "Size of each maker order.",
+                    "Each maker order in coins (one market, when order_usd is 0).",
                 )
                 .tier(Tier::Limit)
-                .loosening(Loosening::Up)
-                .required(),
+                .loosening(Loosening::Up),
                 SettingSpec::decimal(
                     "max_position",
                     Decimal::new(5, 2),
                     Range::default(),
-                    "Largest position; the momentum target.",
+                    "Largest position in coins (one market, when max_usd is 0).",
                 )
                 .tier(Tier::Limit)
-                .loosening(Loosening::Up)
-                .required(),
+                .loosening(Loosening::Up),
+                SettingSpec {
+                    kind: SettingKind::Text(String::new()),
+                    ..SettingSpec::decimal(
+                        "momentum_only",
+                        Decimal::ZERO,
+                        Range::default(),
+                        "Markets that never quote, comma-separated, e.g. MU-USD,ZEC-USD.",
+                    )
+                },
                 dec(
                     "closed_spread_bps",
                     Decimal::from(80),
@@ -933,7 +1184,11 @@ impl Describe for NewsRegime {
                     Range::new(Decimal::ZERO, Decimal::from(86_400)),
                     "No entry after a stop (s).",
                 ),
-                SettingSpec::flag("quote", true, "Make a market when no momentum mode applies."),
+                SettingSpec::flag(
+                    "quote",
+                    true,
+                    "Make a market when no momentum mode applies (every market).",
+                ),
                 SettingSpec::int(
                     "vol_window_secs",
                     300,

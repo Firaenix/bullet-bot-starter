@@ -1,14 +1,20 @@
-# news-regime 0.2.2: a Bullet bot strategy plugin driven by signals
+# news-regime 0.3.0: a Bullet bot strategy plugin driven by signals
 
 Built against bullet-bot-starter branch `feat/signals`, commit `7be2ff960607a51243db621f187392db7dee4594`.
 
-- WASM: `news-regime.wasm`, sha256 `b4356306ecedf398cd2dbe26befbc8776fa4f55122f334f9782e1997901ec576`
-- Install id: `plugin:news-regime@b4356306ecedf398cd2dbe26befbc8776fa4f55122f334f9782e1997901ec576`
-- Tests: `cargo test -p bb-strategy-news-regime` (25 tests, SimHost, no network)
+- WASM: `news-regime.wasm`, sha256 `bf67d92f93596e58fad02abf6c6044463344f676221d7aa451262c7cbe0ba35d`
+- Install id: `plugin:news-regime@bf67d92f93596e58fad02abf6c6044463344f676221d7aa451262c7cbe0ba35d`
+- Tests: `cargo test -p bb-strategy-news-regime` (33 tests, SimHost, no network)
 
 ## What it does
 
-One plugin and one instance per market, with `asset` = `gold`, `nvda`, `mu` or `zec`. Each tick it picks a regime:
+One instance trades every market it is given (`exchanges.bullet.markets`): any of `GOLD-USD`, `NVDA-USD`, `MU-USD`
+and `ZEC-USD`, each known by its symbol. Each market keeps its own regime, quotes, trend, stop and news score, from its
+own signals and its home market's hours. On several markets size in dollars (`order_usd`, `max_usd`, the same on
+each market); `momentum_only` lists the markets that never quote (e.g. `MU-USD,ZEC-USD`). One market may still use
+coin sizes (`order_size`, `max_position`) and `asset` (0.2 settings load unchanged).
+
+On each market, every tick it picks a regime:
 
 | Regime | When | Orders |
 |---|---|---|
@@ -33,7 +39,7 @@ Funding rate (from the market view) blocks longs at or above `funding_max_bps` a
 
 ## Settings
 
-`asset, order_size, max_position, closed_spread_bps, open_spread_bps, bull_above, bear_below, exit_band, ai_weight,
+`order_usd, max_usd, momentum_only` (0.3), or on one market `asset, order_size, max_position`; and closed_spread_bps, open_spread_bps, bull_above, bear_below, exit_band, ai_weight,
 allow_short, trend_secs, slippage_bps, stop_loss_pct, cooldown_secs`, plus optional `quote` (true), `vol_window_secs`
 (300), `vol_pull_bps` (0 = off), `vol_cooldown_secs` (600), `greed_max` (100 = off), `funding_max_bps` (0 = off).
 
@@ -43,6 +49,7 @@ allow_short, trend_secs, slippage_bps, stop_loss_pct, cooldown_secs`, plus optio
 - 0.2.0 `8b4ac5f5…`: ZEC, fast-market pull, greed and funding crowding guards, `quote` switch.
 - 0.2.1 `12154112…`: an Idle pause no longer resets the regime (fixed ZEC churn after fast-market stops).
 - 0.2.2 `b4356306…`: the stop covers positions built while quoting and after the market closes (fixed the MU overnight loss).
+- 0.3.0 `bf67d92f…`: one instance trades several markets, sized in dollars, with `momentum_only` per market.
 
 ## Paper results so far (honest)
 

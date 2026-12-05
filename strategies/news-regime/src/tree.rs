@@ -60,6 +60,9 @@ pub struct Inputs {
     pub crowded_long: bool,
     /// A short would join a crowded trade (extreme fear, or shorts paying high funding).
     pub crowded_short: bool,
+    /// This market makes a market when no momentum mode applies (`quote`, and not listed in
+    /// `momentum_only`).
+    pub quote: bool,
 }
 
 /// The `news_tone` source's typical range is -10 to 10: divided by this it is -1 to 1.
@@ -96,7 +99,7 @@ pub fn score(
 #[must_use]
 pub fn decide(settings: &Settings, inputs: &Inputs) -> Regime {
     let mode = decide_mode(settings, inputs);
-    if mode.is_maker() && (!settings.quote || inputs.volatile) { Regime::Standby } else { mode }
+    if mode.is_maker() && (!inputs.quote || inputs.volatile) { Regime::Standby } else { mode }
 }
 
 /// The tree before the quoting switches: which mode the market and the news call for.

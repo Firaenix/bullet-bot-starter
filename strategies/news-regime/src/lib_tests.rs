@@ -199,7 +199,7 @@ fn a_stop_loss_closes_and_blocks_reentry_while_cooling() {
         "no re-entry while cooling"
     );
     assert_eq!(sim.strategy.regime(), Regime::Maker);
-    assert_eq!(sim.strategy.report().stops, 1);
+    assert_eq!(sim.strategy.report().markets[0].stops, 1);
 }
 
 #[test]
@@ -323,7 +323,7 @@ fn a_sharp_swing_pulls_the_quotes_until_the_cooldown_ends() {
     assert_eq!(cancels(&sent), 2);
     assert!(placed(&sent).is_empty());
     assert_eq!(sim.strategy.regime(), Regime::Standby);
-    assert!(sim.strategy.report().volatile);
+    assert!(sim.strategy.report().markets[0].volatile);
     // Still pulled 5 minutes later; quoting again once the 10-minute cooldown has passed.
     sim.market.now_ms = SATURDAY.saturating_add(360_000);
     let sent = sim.send(&Event::Tick);
@@ -348,7 +348,7 @@ fn extreme_greed_blocks_a_crypto_long() {
     let sent = sim.start().unwrap();
     assert!(placed(&sent).iter().all(|o| o.order_type == OrderType::PostOnly));
     assert_eq!(sim.strategy.regime(), Regime::Maker);
-    assert!(sim.strategy.report().crowded_long);
+    assert!(sim.strategy.report().markets[0].crowded_long);
 }
 
 #[test]
@@ -358,7 +358,7 @@ fn high_funding_blocks_a_long() {
     sim.market.signals = vec![signal("zec_ai", "0.9", false)];
     sim.start().unwrap();
     assert_eq!(sim.strategy.regime(), Regime::Maker);
-    assert!(sim.strategy.report().crowded_long);
+    assert!(sim.strategy.report().markets[0].crowded_long);
 }
 
 #[test]
@@ -415,10 +415,10 @@ fn the_stop_still_works_after_the_market_closes() {
         .expect("a close")
         .clone();
     assert_eq!((close.side, close.quantity, close.reduce_only), (Side::Sell, d("4"), true));
-    assert_eq!(sim.strategy.report().stops, 1);
+    assert_eq!(sim.strategy.report().markets[0].stops, 1);
     // It fires once, not on every book while the close is under way.
     sim.send(&on_bullet("MU-USD", MarketEvent::Book));
-    assert_eq!(sim.strategy.report().stops, 1);
+    assert_eq!(sim.strategy.report().markets[0].stops, 1);
 }
 
 #[test]
@@ -436,4 +436,144 @@ fn the_stop_also_covers_a_position_built_by_quoting() {
         .expect("a close")
         .clone();
     assert_eq!((close.side, close.reduce_only), (Side::Sell, true));
+}
+
+// --- v0.3: one instance, several markets ---
+
+mod markets {
+    use bb_strategy_sdk::testing::{exchange, market};
+
+    use super::*;
+
+    /// Gold, Nvidia and Zcash, sized in dollars; Zcash momentum only.
+    fn multi_settings(extra: &str) -> String {
+        settings("gold").replace(
+            r#""asset": "gold", "order_size": "1", "max_position": "4","#,
+            &format!(r#""order_usd": "20", "max_usd": "40", "momentum_only": "ZEC-USD"{extra},"#),
+        )
+    }
+
+    fn multi_sim(now_ms: u64) -> SimHost<NewsRegime> {
+        let strategy = NewsRegime::from_settings(&multi_settings("")).unwrap();
+        let markets = vec![
+            market("GOLD-USD", "3999", "4001"),
+            market("NVDA-USD", "99.9", "100.1"),
+            market("ZEC-USD", "899.9", "900.1"),
+        ];
+        SimHost::new(strategy, Market::of(now_ms, vec![exchange(BULLET, markets)]))
+    }
+
+    fn on(sent: &[Intent], symbol: &str) -> Vec<NewOrder> {
+        placed(sent).into_iter().filter(|o| o.symbol == symbol).cloned().collect()
+    }
+
+    #[test]
+    fn each_market_runs_its_own_tree_sized_in_dollars() {
+        let mut sim = multi_sim(THU_OPEN);
+        let sent = sim.start().unwrap();
+        // Open and no news: gold and Nvidia quote both sides, $20 each at their own price.
+        let gold = on(&sent, "GOLD-USD");
+        assert_eq!(gold.len(), 2);
+        assert!(gold.iter().all(|o| o.quantity == d("0.005")), "{gold:?}");
+        let nvda = on(&sent, "NVDA-USD");
+        assert_eq!(nvda.len(), 2);
+        assert!(nvda.iter().all(|o| o.quantity == d("0.2")), "{nvda:?}");
+        // Zcash is momentum only: nothing rests.
+        assert!(on(&sent, "ZEC-USD").is_empty());
+        assert_eq!(sim.strategy.regime_of("ZEC-USD"), Some(Regime::Standby));
+        assert_eq!(sim.strategy.report().markets.len(), 3);
+    }
+
+    #[test]
+    fn news_moves_only_its_own_market() {
+        let mut sim = multi_sim(THU_OPEN);
+        sim.start().unwrap();
+        sim.market.signals = vec![signal("nvda_ai", "0.9", false)];
+        let sent = sim.send(&Event::Tick);
+        assert_eq!(sim.strategy.regime_of("NVDA-USD"), Some(Regime::Long));
+        assert_eq!(sim.strategy.regime_of("GOLD-USD"), Some(Regime::Maker));
+        let buy: Vec<_> = on(&sent, "NVDA-USD")
+            .into_iter()
+            .filter(|o| o.order_type == OrderType::Market)
+            .collect();
+        assert_eq!(buy.len(), 1);
+        assert_eq!(buy[0].quantity, d("0.4"), "$40 at $100");
+        assert!(on(&sent, "GOLD-USD").iter().all(|o| o.order_type == OrderType::PostOnly));
+    }
+
+    #[test]
+    fn each_market_keeps_its_own_hours() {
+        // Saturday: gold and Nvidia closed (wide), Zcash trades on (momentum only here).
+        let mut sim = multi_sim(SATURDAY);
+        sim.start().unwrap();
+        assert_eq!(sim.strategy.regime_of("GOLD-USD"), Some(Regime::WideMaker));
+        assert_eq!(sim.strategy.regime_of("NVDA-USD"), Some(Regime::WideMaker));
+        sim.market.signals = vec![signal("zec_ai", "0.9", false), signal("nvda_ai", "0.9", false)];
+        sim.send(&Event::Tick);
+        assert_eq!(sim.strategy.regime_of("ZEC-USD"), Some(Regime::Long));
+        assert_eq!(sim.strategy.regime_of("NVDA-USD"), Some(Regime::WideMaker), "closed");
+    }
+
+    #[test]
+    fn a_stop_on_one_market_leaves_the_others_alone() {
+        let mut sim = multi_sim(THU_OPEN);
+        sim.start().unwrap();
+        let nvda = sim.market.market_mut(BULLET, "NVDA-USD").unwrap();
+        nvda.position = d("0.2");
+        nvda.avg_entry = Some(d("110"));
+        let sent = sim.send(&on_bullet("NVDA-USD", MarketEvent::Book));
+        assert_eq!(sim.strategy.report().of("NVDA-USD").unwrap().stops, 1);
+        assert_eq!(sim.strategy.report().of("GOLD-USD").unwrap().stops, 0);
+        let close: Vec<_> = on(&sent, "NVDA-USD");
+        assert!(close.iter().any(|o| o.reduce_only && o.side == Side::Sell), "{close:?}");
+        assert!(on(&sent, "GOLD-USD").is_empty());
+    }
+
+    #[test]
+    fn a_fill_is_counted_on_its_own_market() {
+        let mut sim = multi_sim(THU_OPEN);
+        let sent = sim.start().unwrap();
+        let gold_bid = on(&sent, "GOLD-USD").into_iter().find(|o| o.side == Side::Buy).unwrap();
+        sim.send(&fill_of(&gold_bid));
+        let report = sim.strategy.report();
+        assert_eq!(report.of("GOLD-USD").unwrap().fills, 1);
+        assert_eq!(report.of("NVDA-USD").unwrap().fills, 0);
+    }
+
+    #[test]
+    fn stop_cancels_every_market() {
+        let mut sim = multi_sim(THU_OPEN);
+        sim.start().unwrap();
+        let out = sim.stop();
+        assert!(matches!(
+            out.as_slice(),
+            [Intent::On { intent: ExchangeIntent::CancelAll(None), .. }]
+        ));
+    }
+
+    #[test]
+    fn several_markets_need_dollar_sizes_and_known_symbols() {
+        let coins = NewsRegime::from_settings(&settings("gold")).unwrap();
+        let markets = vec![market("GOLD-USD", "3999", "4001"), market("NVDA-USD", "99.9", "100.1")];
+        let mut sim = SimHost::new(coins, Market::of(THU_OPEN, vec![exchange(BULLET, markets)]));
+        assert!(sim.start().unwrap_err().0.contains("order_usd"));
+
+        let strategy = NewsRegime::from_settings(&multi_settings("")).unwrap();
+        let unknown = vec![market("GOLD-USD", "3999", "4001"), market("SOL-USD", "99", "101")];
+        let mut sim = SimHost::new(strategy, Market::of(THU_OPEN, vec![exchange(BULLET, unknown)]));
+        assert!(sim.start().unwrap_err().0.contains("SOL-USD"));
+
+        let bad = multi_settings("").replace("ZEC-USD", "DOGE-USD");
+        assert!(NewsRegime::from_settings(&bad).is_err());
+    }
+
+    #[test]
+    fn the_headline_names_every_market() {
+        let mut sim = multi_sim(THU_OPEN);
+        sim.start().unwrap();
+        let line = sim.strategy.report().headline();
+        assert!(line.contains("GOLD-USD") && line.contains("NVDA-USD") && line.contains("ZEC-USD"));
+        let fields = sim.strategy.report().fields();
+        assert!(fields.iter().any(|f| f.name == "zec_regime"), "{fields:?}");
+    }
 }
