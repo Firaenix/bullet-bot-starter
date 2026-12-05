@@ -194,6 +194,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bb-strategy-stock-switch"
+version = "0.1.0"
+dependencies = [
+ "bb-strategy-sdk",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bb-strategy-support"
 version = "0.1.0"
 dependencies = [
