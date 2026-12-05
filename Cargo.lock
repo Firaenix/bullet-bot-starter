@@ -110,6 +110,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bb-strategy-news-regime"
+version = "0.2.2"
+dependencies = [
+ "bb-strategy-sdk",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bb-strategy-parity"
 version = "0.1.0"
 dependencies = [
