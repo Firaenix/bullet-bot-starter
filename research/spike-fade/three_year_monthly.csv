@@ -1,0 +1,327 @@
+strategy,market,fill_buffer_bps,month,pnl_usd
+spike-zec,ZEC,0,2023-12,7.2036
+spike-zec,ZEC,0,2024-01,5.2214
+spike-zec,ZEC,0,2024-02,1.9791
+spike-zec,ZEC,0,2024-03,25.2851
+spike-zec,ZEC,0,2024-04,-7.6203
+spike-zec,ZEC,0,2024-05,1.3774
+spike-zec,ZEC,0,2024-06,-2.0268
+spike-zec,ZEC,0,2024-07,-2.4812
+spike-zec,ZEC,0,2024-08,15.8217
+spike-zec,ZEC,0,2024-09,4.7887
+spike-zec,ZEC,0,2024-10,-0.7896
+spike-zec,ZEC,0,2024-11,-7.2458
+spike-zec,ZEC,0,2024-12,-9.1986
+spike-zec,ZEC,0,2025-01,1.2747
+spike-zec,ZEC,0,2025-02,-3.2399
+spike-zec,ZEC,0,2025-03,20.2926
+spike-zec,ZEC,0,2025-04,15.3284
+spike-zec,ZEC,0,2025-05,17.4244
+spike-zec,ZEC,0,2025-06,1.082
+spike-zec,ZEC,0,2025-07,15.4545
+spike-zec,ZEC,0,2025-08,-6.0378
+spike-zec,ZEC,0,2025-09,0.3688
+spike-zec,ZEC,0,2025-10,37.6218
+spike-zec,ZEC,0,2025-11,54.961
+spike-zec,ZEC,0,2025-12,9.4581
+spike-zec,ZEC,0,2026-01,-16.975
+spike-zec,ZEC,0,2026-02,4.7615
+spike-zec,ZEC,0,2026-03,6.9809
+spike-zec,ZEC,0,2026-04,-4.5956
+spike-zec,ZEC,0,2026-05,1.8957
+spike-zec,ZEC,0,2026-06,18.104
+spike-zec,ZEC,0,2026-07,15.1874
+spike-zec,ZEC,0,2026-08,0.9738
+spike-zec,ZEC,0,2026-09,3.3434
+spike-zec,ZEC,0,2026-10,3.5421
+spike-zec,ZEC,0,2026-11,1.5107
+spike-hype,HYPE,0,2025-05,1.1503
+spike-hype,HYPE,0,2025-06,4.9057
+spike-hype,HYPE,0,2025-07,3.6529
+spike-hype,HYPE,0,2025-08,-3.9948
+spike-hype,HYPE,0,2025-09,9.6057
+spike-hype,HYPE,0,2025-10,-5.8585
+spike-hype,HYPE,0,2025-11,2.0142
+spike-hype,HYPE,0,2025-12,3.1526
+spike-hype,HYPE,0,2026-01,8.2211
+spike-hype,HYPE,0,2026-02,6.8248
+spike-hype,HYPE,0,2026-03,2.7489
+spike-hype,HYPE,0,2026-04,2.4278
+spike-hype,HYPE,0,2026-05,3.7945
+spike-hype,HYPE,0,2026-06,7.9348
+spike-hype,HYPE,0,2026-07,4.1537
+spike-hype,HYPE,0,2026-08,-4.6312
+spike-hype,HYPE,0,2026-09,0.8119
+spike-hype,HYPE,0,2026-10,-3.5552
+spike-hype,HYPE,0,2026-11,-7.6526
+spike-eth,ETH,0,2023-12,7.4021
+spike-eth,ETH,0,2024-01,2.5965
+spike-eth,ETH,0,2024-02,3.2619
+spike-eth,ETH,0,2024-03,12.2949
+spike-eth,ETH,0,2024-04,4.0031
+spike-eth,ETH,0,2024-05,-2.3165
+spike-eth,ETH,0,2024-06,-0.6765
+spike-eth,ETH,0,2024-07,4.3714
+spike-eth,ETH,0,2024-08,0.1088
+spike-eth,ETH,0,2024-09,3.787
+spike-eth,ETH,0,2024-10,1.8459
+spike-eth,ETH,0,2024-11,-0.343
+spike-eth,ETH,0,2024-12,6.5892
+spike-eth,ETH,0,2025-01,-0.4639
+spike-eth,ETH,0,2025-02,-11.8903
+spike-eth,ETH,0,2025-03,5.9341
+spike-eth,ETH,0,2025-04,4.0233
+spike-eth,ETH,0,2025-05,5.9662
+spike-eth,ETH,0,2025-06,-1.0308
+spike-eth,ETH,0,2025-07,3.4605
+spike-eth,ETH,0,2025-08,-6.0403
+spike-eth,ETH,0,2025-09,4.644
+spike-eth,ETH,0,2025-10,5.0636
+spike-eth,ETH,0,2025-11,5.5209
+spike-eth,ETH,0,2025-12,7.6398
+spike-eth,ETH,0,2026-01,-0.2039
+spike-eth,ETH,0,2026-02,9.634
+spike-eth,ETH,0,2026-03,-5.2257
+spike-eth,ETH,0,2026-04,1.3699
+spike-eth,ETH,0,2026-05,-2.5681
+spike-eth,ETH,0,2026-06,2.9585
+spike-eth,ETH,0,2026-07,0.9574
+spike-eth,ETH,0,2026-08,-7.2823
+spike-eth,ETH,0,2026-09,-0.9776
+spike-eth,ETH,0,2026-10,1.2272
+spike-eth,ETH,0,2026-11,-1.2432
+zec-skew (dropped),ZEC,0,2023-12,4.2028
+zec-skew (dropped),ZEC,0,2024-01,9.8338
+zec-skew (dropped),ZEC,0,2024-02,-0.9529
+zec-skew (dropped),ZEC,0,2024-03,12.6946
+zec-skew (dropped),ZEC,0,2024-04,3.6494
+zec-skew (dropped),ZEC,0,2024-05,1.7787
+zec-skew (dropped),ZEC,0,2024-06,-3.3151
+zec-skew (dropped),ZEC,0,2024-07,1.1775
+zec-skew (dropped),ZEC,0,2024-08,13.9583
+zec-skew (dropped),ZEC,0,2024-09,-3.1999
+zec-skew (dropped),ZEC,0,2024-10,-7.0277
+zec-skew (dropped),ZEC,0,2024-11,-9.1439
+zec-skew (dropped),ZEC,0,2024-12,-10.6922
+zec-skew (dropped),ZEC,0,2025-01,1.8802
+zec-skew (dropped),ZEC,0,2025-02,15.7903
+zec-skew (dropped),ZEC,0,2025-03,-4.9096
+zec-skew (dropped),ZEC,0,2025-04,16.8142
+zec-skew (dropped),ZEC,0,2025-05,-6.4265
+zec-skew (dropped),ZEC,0,2025-06,-8.392
+zec-skew (dropped),ZEC,0,2025-07,6.3726
+zec-skew (dropped),ZEC,0,2025-08,0.4412
+zec-skew (dropped),ZEC,0,2025-09,5.5622
+zec-skew (dropped),ZEC,0,2025-10,78.2263
+zec-skew (dropped),ZEC,0,2025-11,41.6542
+zec-skew (dropped),ZEC,0,2025-12,5.2035
+zec-skew (dropped),ZEC,0,2026-01,-2.8249
+zec-skew (dropped),ZEC,0,2026-02,0.4748
+zec-skew (dropped),ZEC,0,2026-03,5.8678
+zec-skew (dropped),ZEC,0,2026-04,-2.5354
+zec-skew (dropped),ZEC,0,2026-05,5.1533
+zec-skew (dropped),ZEC,0,2026-06,20.3059
+zec-skew (dropped),ZEC,0,2026-07,5.1613
+zec-skew (dropped),ZEC,0,2026-08,2.0426
+zec-skew (dropped),ZEC,0,2026-09,-7.2094
+zec-skew (dropped),ZEC,0,2026-10,4.8715
+zec-skew (dropped),ZEC,0,2026-11,6.476
+sol-grid,SOL,0,2023-12,-13.4719
+sol-grid,SOL,0,2024-01,18.8103
+sol-grid,SOL,0,2024-02,1.537
+sol-grid,SOL,0,2024-03,9.3418
+sol-grid,SOL,0,2024-04,15.8121
+sol-grid,SOL,0,2024-05,1.7203
+sol-grid,SOL,0,2024-06,1.1167
+sol-grid,SOL,0,2024-07,9.8677
+sol-grid,SOL,0,2024-08,-1.684
+sol-grid,SOL,0,2024-09,10.7914
+sol-grid,SOL,0,2024-10,0.5648
+sol-grid,SOL,0,2024-11,4.6495
+sol-grid,SOL,0,2024-12,12.6217
+sol-grid,SOL,0,2025-01,-0.4327
+sol-grid,SOL,0,2025-02,-10.6642
+sol-grid,SOL,0,2025-03,-0.6227
+sol-grid,SOL,0,2025-04,-4.7009
+sol-grid,SOL,0,2025-05,8.146
+sol-grid,SOL,0,2025-06,7.2163
+sol-grid,SOL,0,2025-07,-7.9199
+sol-grid,SOL,0,2025-08,2.0029
+sol-grid,SOL,0,2025-09,-17.7556
+sol-grid,SOL,0,2025-10,7.11
+sol-grid,SOL,0,2025-11,-7.9735
+sol-grid,SOL,0,2025-12,5.6749
+sol-grid,SOL,0,2026-01,1.1591
+sol-grid,SOL,0,2026-02,-4.9195
+sol-grid,SOL,0,2026-03,10.7948
+sol-grid,SOL,0,2026-04,7.1395
+sol-grid,SOL,0,2026-05,5.0368
+sol-grid,SOL,0,2026-06,9.4365
+sol-grid,SOL,0,2026-07,0.2329
+sol-grid,SOL,0,2026-08,-2.2163
+sol-grid,SOL,0,2026-09,-1.3099
+sol-grid,SOL,0,2026-10,2.8224
+sol-grid,SOL,0,2026-11,-3.7117
+spike-zec,ZEC,2,2023-12,6.442
+spike-zec,ZEC,2,2024-01,4.9343
+spike-zec,ZEC,2,2024-02,2.3603
+spike-zec,ZEC,2,2024-03,24.7555
+spike-zec,ZEC,2,2024-04,-9.3788
+spike-zec,ZEC,2,2024-05,0.9664
+spike-zec,ZEC,2,2024-06,-2.8382
+spike-zec,ZEC,2,2024-07,-4.5041
+spike-zec,ZEC,2,2024-08,6.2275
+spike-zec,ZEC,2,2024-09,5.2419
+spike-zec,ZEC,2,2024-10,-2.2625
+spike-zec,ZEC,2,2024-11,-9.4227
+spike-zec,ZEC,2,2024-12,-14.7314
+spike-zec,ZEC,2,2025-01,0.2046
+spike-zec,ZEC,2,2025-02,-3.3106
+spike-zec,ZEC,2,2025-03,17.6358
+spike-zec,ZEC,2,2025-04,13.8187
+spike-zec,ZEC,2,2025-05,15.6247
+spike-zec,ZEC,2,2025-06,-0.7013
+spike-zec,ZEC,2,2025-07,15.0963
+spike-zec,ZEC,2,2025-08,-6.8873
+spike-zec,ZEC,2,2025-09,-0.688
+spike-zec,ZEC,2,2025-10,33.6214
+spike-zec,ZEC,2,2025-11,52.5774
+spike-zec,ZEC,2,2025-12,7.0277
+spike-zec,ZEC,2,2026-01,-17.0795
+spike-zec,ZEC,2,2026-02,7.131
+spike-zec,ZEC,2,2026-03,6.8044
+spike-zec,ZEC,2,2026-04,-6.964
+spike-zec,ZEC,2,2026-05,-1.8509
+spike-zec,ZEC,2,2026-06,13.4442
+spike-zec,ZEC,2,2026-07,12.2156
+spike-zec,ZEC,2,2026-08,0.8998
+spike-zec,ZEC,2,2026-09,1.6447
+spike-zec,ZEC,2,2026-10,0.0726
+spike-zec,ZEC,2,2026-11,-1.7445
+spike-hype,HYPE,2,2025-05,1.4876
+spike-hype,HYPE,2,2025-06,3.1181
+spike-hype,HYPE,2,2025-07,3.5941
+spike-hype,HYPE,2,2025-08,-4.174
+spike-hype,HYPE,2,2025-09,8.642
+spike-hype,HYPE,2,2025-10,-6.219
+spike-hype,HYPE,2,2025-11,-0.5802
+spike-hype,HYPE,2,2025-12,2.395
+spike-hype,HYPE,2,2026-01,7.8643
+spike-hype,HYPE,2,2026-02,5.8608
+spike-hype,HYPE,2,2026-03,2.7664
+spike-hype,HYPE,2,2026-04,1.3916
+spike-hype,HYPE,2,2026-05,2.7947
+spike-hype,HYPE,2,2026-06,7.3152
+spike-hype,HYPE,2,2026-07,2.7996
+spike-hype,HYPE,2,2026-08,-4.9568
+spike-hype,HYPE,2,2026-09,-0.0975
+spike-hype,HYPE,2,2026-10,-4.1871
+spike-hype,HYPE,2,2026-11,-6.9924
+spike-eth,ETH,2,2023-12,7.2992
+spike-eth,ETH,2,2024-01,1.4641
+spike-eth,ETH,2,2024-02,3.0409
+spike-eth,ETH,2,2024-03,10.828
+spike-eth,ETH,2,2024-04,0.9256
+spike-eth,ETH,2,2024-05,-2.8782
+spike-eth,ETH,2,2024-06,-1.0305
+spike-eth,ETH,2,2024-07,3.5411
+spike-eth,ETH,2,2024-08,-0.7134
+spike-eth,ETH,2,2024-09,2.155
+spike-eth,ETH,2,2024-10,1.8192
+spike-eth,ETH,2,2024-11,-0.1626
+spike-eth,ETH,2,2024-12,6.0194
+spike-eth,ETH,2,2025-01,0.139
+spike-eth,ETH,2,2025-02,-12.4425
+spike-eth,ETH,2,2025-03,4.6505
+spike-eth,ETH,2,2025-04,3.463
+spike-eth,ETH,2,2025-05,4.7588
+spike-eth,ETH,2,2025-06,-1.2268
+spike-eth,ETH,2,2025-07,3.4952
+spike-eth,ETH,2,2025-08,-7.1799
+spike-eth,ETH,2,2025-09,4.1869
+spike-eth,ETH,2,2025-10,3.4032
+spike-eth,ETH,2,2025-11,3.85
+spike-eth,ETH,2,2025-12,6.1373
+spike-eth,ETH,2,2026-01,-0.9751
+spike-eth,ETH,2,2026-02,8.0966
+spike-eth,ETH,2,2026-03,-6.6861
+spike-eth,ETH,2,2026-04,0.9259
+spike-eth,ETH,2,2026-05,-3.2987
+spike-eth,ETH,2,2026-06,2.2727
+spike-eth,ETH,2,2026-07,0.9706
+spike-eth,ETH,2,2026-08,-8.6334
+spike-eth,ETH,2,2026-09,-2.672
+spike-eth,ETH,2,2026-10,0.5633
+spike-eth,ETH,2,2026-11,-2.9267
+zec-skew (dropped),ZEC,2,2023-12,5.6244
+zec-skew (dropped),ZEC,2,2024-01,4.9658
+zec-skew (dropped),ZEC,2,2024-02,-4.0716
+zec-skew (dropped),ZEC,2,2024-03,8.5647
+zec-skew (dropped),ZEC,2,2024-04,2.4002
+zec-skew (dropped),ZEC,2,2024-05,-0.6976
+zec-skew (dropped),ZEC,2,2024-06,-2.7967
+zec-skew (dropped),ZEC,2,2024-07,-2.0969
+zec-skew (dropped),ZEC,2,2024-08,5.4274
+zec-skew (dropped),ZEC,2,2024-09,-2.3218
+zec-skew (dropped),ZEC,2,2024-10,-11.2026
+zec-skew (dropped),ZEC,2,2024-11,-8.8242
+zec-skew (dropped),ZEC,2,2024-12,-21.9593
+zec-skew (dropped),ZEC,2,2025-01,-0.7764
+zec-skew (dropped),ZEC,2,2025-02,12.5488
+zec-skew (dropped),ZEC,2,2025-03,-7.0542
+zec-skew (dropped),ZEC,2,2025-04,11.5839
+zec-skew (dropped),ZEC,2,2025-05,-11.3558
+zec-skew (dropped),ZEC,2,2025-06,-4.9588
+zec-skew (dropped),ZEC,2,2025-07,8.219
+zec-skew (dropped),ZEC,2,2025-08,-0.3464
+zec-skew (dropped),ZEC,2,2025-09,-0.332
+zec-skew (dropped),ZEC,2,2025-10,30.4305
+zec-skew (dropped),ZEC,2,2025-11,21.4496
+zec-skew (dropped),ZEC,2,2025-12,-1.3709
+zec-skew (dropped),ZEC,2,2026-01,-8.1312
+zec-skew (dropped),ZEC,2,2026-02,-19.8559
+zec-skew (dropped),ZEC,2,2026-03,-0.4155
+zec-skew (dropped),ZEC,2,2026-04,-6.669
+zec-skew (dropped),ZEC,2,2026-05,0.266
+zec-skew (dropped),ZEC,2,2026-06,6.5335
+zec-skew (dropped),ZEC,2,2026-07,0.9678
+zec-skew (dropped),ZEC,2,2026-08,-2.361
+zec-skew (dropped),ZEC,2,2026-09,-7.6038
+zec-skew (dropped),ZEC,2,2026-10,0.5424
+zec-skew (dropped),ZEC,2,2026-11,-1.8784
+sol-grid,SOL,2,2023-12,-14.2358
+sol-grid,SOL,2,2024-01,17.9811
+sol-grid,SOL,2,2024-02,3.6066
+sol-grid,SOL,2,2024-03,8.1038
+sol-grid,SOL,2,2024-04,14.0482
+sol-grid,SOL,2,2024-05,1.3339
+sol-grid,SOL,2,2024-06,0.8767
+sol-grid,SOL,2,2024-07,8.4991
+sol-grid,SOL,2,2024-08,-2.3061
+sol-grid,SOL,2,2024-09,10.584
+sol-grid,SOL,2,2024-10,0.3574
+sol-grid,SOL,2,2024-11,4.3101
+sol-grid,SOL,2,2024-12,8.9966
+sol-grid,SOL,2,2025-01,-2.9453
+sol-grid,SOL,2,2025-02,-11.7182
+sol-grid,SOL,2,2025-03,-1.2751
+sol-grid,SOL,2,2025-04,-5.1151
+sol-grid,SOL,2,2025-05,7.2841
+sol-grid,SOL,2,2025-06,6.8941
+sol-grid,SOL,2,2025-07,-8.8036
+sol-grid,SOL,2,2025-08,1.6657
+sol-grid,SOL,2,2025-09,-17.7279
+sol-grid,SOL,2,2025-10,7.4813
+sol-grid,SOL,2,2025-11,-7.9735
+sol-grid,SOL,2,2025-12,5.5333
+sol-grid,SOL,2,2026-01,0.7589
+sol-grid,SOL,2,2026-02,-4.2662
+sol-grid,SOL,2,2026-03,10.7948
+sol-grid,SOL,2,2026-04,7.1395
+sol-grid,SOL,2,2026-05,5.0368
+sol-grid,SOL,2,2026-06,8.6385
+sol-grid,SOL,2,2026-07,-4.4472
+sol-grid,SOL,2,2026-08,6.2359
+sol-grid,SOL,2,2026-09,-1.6653
+sol-grid,SOL,2,2026-10,1.3441
+sol-grid,SOL,2,2026-11,-3.7117

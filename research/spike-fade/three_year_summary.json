@@ -1,0 +1,152 @@
+{
+ "spike-zec|0": {
+  "total": 231.03,
+  "max_dd": -30.19,
+  "worst_day": -10.85,
+  "best_day": 10.46,
+  "up_months": 26,
+  "down_months": 10,
+  "first_day": "2023-12-01",
+  "days": 1096,
+  "info": {
+   "fills": 18147,
+   "takers": 7091,
+   "stop_days": 45
+  }
+ },
+ "spike-hype|0": {
+  "total": 35.71,
+  "max_dd": -17.82,
+  "worst_day": -14.08,
+  "best_day": 4.46,
+  "up_months": 14,
+  "down_months": 5,
+  "first_day": "2025-05-30",
+  "days": 550,
+  "info": {
+   "fills": 3973,
+   "takers": 1935,
+   "stop_days": 4
+  }
+ },
+ "spike-eth|0": {
+  "total": 64.4,
+  "max_dd": -17.87,
+  "worst_day": -9.76,
+  "best_day": 5.41,
+  "up_months": 23,
+  "down_months": 13,
+  "first_day": "2023-12-01",
+  "days": 1096,
+  "info": {
+   "fills": 9022,
+   "takers": 3085,
+   "stop_days": 10
+  }
+ },
+ "zec-skew (dropped)|0": {
+  "total": 202.96,
+  "max_dd": -34.5,
+  "worst_day": -10.22,
+  "best_day": 18.61,
+  "up_months": 24,
+  "down_months": 12,
+  "first_day": "2023-12-01",
+  "days": 1096,
+  "info": {
+   "fills": 67378,
+   "takers": 0,
+   "stop_days": 30
+  }
+ },
+ "sol-grid|0": {
+  "total": 76.22,
+  "max_dd": -39.43,
+  "worst_day": -6.42,
+  "best_day": 7.1,
+  "up_months": 23,
+  "down_months": 13,
+  "first_day": "2023-12-01",
+  "days": 1096,
+  "info": {
+   "fills": 7639,
+   "stops": 66,
+   "grids": 67
+  }
+ },
+ "spike-zec|2": {
+  "total": 166.38,
+  "max_dd": -39.87,
+  "worst_day": -10.27,
+  "best_day": 10.44,
+  "up_months": 22,
+  "down_months": 14,
+  "first_day": "2023-12-01",
+  "days": 1096,
+  "info": {
+   "fills": 16955,
+   "takers": 6671,
+   "stop_days": 42
+  }
+ },
+ "spike-hype|2": {
+  "total": 22.82,
+  "max_dd": -18.06,
+  "worst_day": -13.43,
+  "best_day": 4.45,
+  "up_months": 12,
+  "down_months": 7,
+  "first_day": "2025-05-30",
+  "days": 550,
+  "info": {
+   "fills": 3562,
+   "takers": 1729,
+   "stop_days": 4
+  }
+ },
+ "spike-eth|2": {
+  "total": 33.18,
+  "max_dd": -25.04,
+  "worst_day": -9.76,
+  "best_day": 5.41,
+  "up_months": 23,
+  "down_months": 13,
+  "first_day": "2023-12-01",
+  "days": 1096,
+  "info": {
+   "fills": 8205,
+   "takers": 2790,
+   "stop_days": 9
+  }
+ },
+ "zec-skew (dropped)|2": {
+  "total": -7.56,
+  "max_dd": -51.31,
+  "worst_day": -18.93,
+  "best_day": 18.59,
+  "up_months": 14,
+  "down_months": 22,
+  "first_day": "2023-12-01",
+  "days": 1096,
+  "info": {
+   "fills": 59584,
+   "takers": 0,
+   "stop_days": 34
+  }
+ },
+ "sol-grid|2": {
+  "total": 61.31,
+  "max_dd": -44.45,
+  "worst_day": -6.42,
+  "best_day": 7.1,
+  "up_months": 23,
+  "down_months": 13,
+  "first_day": "2023-12-01",
+  "days": 1096,
+  "info": {
+   "fills": 7296,
+   "stops": 65,
+   "grids": 66
+  }
+ }
+}
