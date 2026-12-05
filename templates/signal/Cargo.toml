@@ -7,6 +7,9 @@ rust-version.workspace = true
 publish.workspace = true
 description = "__NAME__: a signal source for the Bullet bot"
 
+[lib]
+crate-type = ["rlib", "cdylib"]
+
 [lints]
 workspace = true
 

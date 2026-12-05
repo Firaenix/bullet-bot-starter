@@ -25,8 +25,10 @@ just ci              # fmt, clippy -D warnings, tests, build
   built-ins: it imports them as git dependencies and runs them natively; they also build for `wasm32-wasip2`, but
   are not plugins yet. `parity/`: the recorded calls of the built-ins (grid, rsi-momentum) and their replay. Keep them green; a change that makes a
   fixture differ is a change in behaviour: say so in that strategy's `AGENTS.md`.
-- `signals/<name>/`: native signal sources. The bot schedules them and performs their requests.
-  Start from `templates/signal/` and follow [Make a signal](docs/MAKE-A-SIGNAL.md).
+- `signals/<name>/`: signal sources. The bot schedules them and performs their requests.
+  `just new-signal <name>` generates a crate with `export_signal!`. `just build-signal <name>` builds a
+  `bb:signal@0.1.0` component. Keep released WIT and its payload encoding frozen.
+  See [Make a signal](docs/MAKE-A-SIGNAL.md).
 - `docs/`: [making](docs/MAKE-A-STRATEGY.md) and [installing](docs/INSTALL.md) a strategy, the
   [SDK cheat sheet](docs/SDK.md),
   [running the bot with Docker](docs/DEPLOY.md), the bot's [HTTP API](docs/API.md) and

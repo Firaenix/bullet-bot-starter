@@ -1,5 +1,9 @@
+#[doc(hidden)]
+pub mod component;
 pub mod testing;
 mod types;
+#[doc(hidden)]
+pub mod wire_v010;
 
 pub use types::{
     Answer, HttpRequest, HttpResponse, Method, Need, Poll, Reading, SecretHeader, SignalDescription,

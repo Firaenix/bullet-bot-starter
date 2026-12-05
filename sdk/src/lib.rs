@@ -74,7 +74,7 @@ pub const WORLD_VERSION: &str = "0.6.0";
 pub mod __bindings {
     wit_bindgen::generate!({
         world: "strategy",
-        path: "wit",
+        path: "wit/strategy.wit",
         pub_export_macro: true,
         export_macro_name: "__export_strategy_world",
         default_bindings_module: "::bb_strategy_sdk::__bindings",

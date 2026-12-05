@@ -8,6 +8,7 @@ use serde::Deserialize;
 use url::Url;
 
 const HOST: &str = "example.com";
+const INTERVAL_SECS: u64 = 3600;
 const EXAMPLE_URL: &str = "https://example.com/number.json";
 
 pub struct __TYPE__ {
@@ -49,7 +50,7 @@ impl DescribeSignal for __TYPE__ {
             allowed_hosts: vec![HOST.into()],
             host_settings: vec![],
             secrets: vec![],
-            default_interval_secs: 3600,
+            default_interval_secs: INTERVAL_SECS,
         }
     }
 }
@@ -63,7 +64,7 @@ impl SignalSource for __TYPE__ {
                     url: self.url.to_string(),
                     headers: vec![],
                     body: None,
-                    auth: None,
+                    auth: vec![],
                 })]));
             }
             [Answer::Http(result)] => result.as_ref().map_err(Clone::clone)?,
@@ -78,6 +79,8 @@ impl SignalSource for __TYPE__ {
         Ok(Poll::Reading(Reading { value: payload.value, event_at_ms: now_ms }))
     }
 }
+
+bb_strategy_sdk::export_signal!(__TYPE__, hosts: &[HOST], secrets: &[], interval: INTERVAL_SECS);
 
 #[derive(Deserialize)]
 struct Payload {

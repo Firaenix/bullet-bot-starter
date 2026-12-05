@@ -6,6 +6,18 @@ use super::{
 };
 use crate::{Decimal, FromSettings, StrategyError};
 
+#[test]
+fn a_request_round_trips_multiple_secret_headers() -> Result<(), serde_json::Error> {
+    let encoded = r#"{"method":"Get","url":"https://example.com/value","headers":[],"body":null,"auth":[
+        {"secret":"api_key","header":"Authorization","prefix":"Bearer "},
+        {"secret":"access_id","header":"CF-Access-Client-Id","prefix":""},
+        {"secret":"access_secret","header":"CF-Access-Client-Secret","prefix":""}
+    ]}"#;
+    let request: HttpRequest = serde_json::from_str(encoded)?;
+    assert_eq!(serde_json::to_value(request)?, serde_json::from_str::<serde_json::Value>(encoded)?);
+    Ok(())
+}
+
 enum FakeSource {
     ReadOnce,
     AlwaysNeed,
@@ -51,7 +63,7 @@ impl SignalSource for FakeSource {
                     url: "https://example.com/value".into(),
                     headers: vec![],
                     body: None,
-                    auth: None,
+                    auth: vec![],
                 })]))
             }
             (Self::ReadOnce, _) => Err("expected one HTTP response".into()),
@@ -78,4 +90,40 @@ fn rounds(
     assert!(seen.iter().all(|need| matches!(
         need, Need::Http(request) if request.method == Method::Get && request.url == "https://example.com/value"
     )));
+}
+
+#[test]
+fn the_signal_wire_preserves_needs_answers_and_decimals() -> Result<(), Box<dyn std::error::Error>>
+{
+    use super::wire_v010;
+
+    let needs = r#"[{"http":{
+        "method":"post","url":"https://example.com/value","headers":[["accept","application/json"]],
+        "body":null,"auth":[{"secret":"first","header":"X-First","prefix":""},
+        {"secret":"second","header":"X-Second","prefix":"Bearer "}]}}]"#;
+    let answers = r#"[{"candles":{"ok":[{"open_ms":60,"open":"0.0000000000000000000000000001",
+        "high":"2","low":"0","close":"1","volume":"5"}]}}]"#;
+    assert_eq!(wire_v010::decode_answers("[]")?, []);
+    let json = |text: &str| serde_json::from_str::<serde_json::Value>(text);
+    assert_eq!(json(&wire_v010::encode_needs(wire_v010::decode_needs(needs)?)?)?, json(needs)?);
+    assert_eq!(
+        json(&wire_v010::encode_answers(wire_v010::decode_answers(answers)?)?)?,
+        json(answers)?
+    );
+    Ok(())
+}
+
+#[test]
+fn the_manifest_and_description_preserve_the_same_capabilities()
+-> Result<(), Box<dyn std::error::Error>> {
+    use super::component::ManifestBytes;
+    use super::wire_v010::{Descriptor, Manifest};
+
+    const SOURCE: ManifestBytes = ManifestBytes::new("fake", "0.1.0", &["example.com"], &[], 60);
+    let bytes = SOURCE.bytes::<{ SOURCE.byte_len() }>();
+    let manifest = Manifest::decode(std::str::from_utf8(&bytes)?)?;
+    let description = Descriptor::decode(&Descriptor::of::<FakeSource>().encode()?)?;
+    assert_eq!(description.manifest, manifest);
+    assert_eq!(description.description, FakeSource::describe());
+    Ok(())
 }

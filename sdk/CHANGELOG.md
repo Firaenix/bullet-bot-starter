@@ -1,5 +1,11 @@
 # bb-strategy-sdk changelog
 
+## Unreleased
+
+- `HttpRequest.auth` is a list of secret-backed headers. Use an empty list for unauthenticated requests.
+- `export_signal!` builds a `SignalSource` as a `bb:signal@0.1.0` component. The component asks the
+  bot for HTTP or candle data and declares the HTTPS hosts and secret slots the owner reviews.
+
 ## 0.7.0
 
 A strategy sees every exchange it trades, each with its markets: the one main market and its legs are gone.

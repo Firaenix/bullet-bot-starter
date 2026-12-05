@@ -3,9 +3,19 @@
 # in dist/ as <name>.wasm, with <name>.wasm.sha256 and dist/SHA256SUMS. The folder name is the
 # strategy's name: what the bot shows and what the owner signs.
 #
-# Usage: scripts/build.sh [name ...]   (no names: every strategy)
+# Usage: scripts/build.sh [--signal] [name ...] (no names: every strategy)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+export LC_ALL=C
+kind=strategy
+dir=strategies
+if [[ ${1:-} == --signal ]]; then
+  kind=signal
+  dir=signals
+  shift
+  [ "$#" -gt 0 ] || { echo "Give the signal's name." >&2; exit 1; }
+fi
 
 target=wasm32-wasip2
 sysroot=$(rustc --print sysroot)
@@ -32,8 +42,8 @@ field() {
 
 packages=()
 for name in "${names[@]}"; do
-  manifest="strategies/$name/Cargo.toml"
-  [ -f "$manifest" ] || { echo "no strategy named $name (strategies/$name)" >&2; exit 1; }
+  manifest="$dir/$name/Cargo.toml"
+  [ -f "$manifest" ] || { echo "no $kind named $name ($dir/$name)" >&2; exit 1; }
   grep -q cdylib "$manifest" || { echo "$name is a built-in, not a plugin" >&2; exit 1; }
   packages+=(-p "$(field name "$manifest")")
 done
@@ -53,15 +63,18 @@ mkdir -p dist
 rm -f dist/SHA256SUMS
 printf '\n%-20s %-9s %s\n' name version sha256
 for name in "${names[@]}"; do
-  manifest="strategies/$name/Cargo.toml"
+  manifest="$dir/$name/Cargo.toml"
   crate=$(field name "$manifest" | tr - _)
   version=$(field version "$manifest")
   cp "${CARGO_TARGET_DIR:-target}/$target/release/$crate.wasm" "dist/$name.wasm"
-  # The bot reads the plugin's name and version from its bb-strategy-meta section (`name\nversion`): they must be
-  # the folder's name and the Cargo.toml version.
-  if ! tr '\n' '|' < "dist/$name.wasm" | grep -a -F "bb-strategy-meta$name|$version" >/dev/null; then
+  if [[ $kind == signal ]]; then
+    label=$(printf 'bb-signal-meta{"name":"%s","version":"%s",' "$name" "$version")
+  else
+    label="bb-strategy-meta$name|$version"
+  fi
+  if ! tr '\n' '|' < "dist/$name.wasm" | grep -a -F "$label" >/dev/null; then
     echo "dist/$name.wasm is not labelled $name $version:" \
-      "Describe::NAME must be \"$name\" and VERSION its Cargo.toml's" >&2
+      "use the folder's name and the Cargo.toml version in the plugin descriptor" >&2
     rm -f "dist/$name.wasm" "dist/$name.wasm.sha256"
     exit 1
   fi

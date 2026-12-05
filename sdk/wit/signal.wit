@@ -1,0 +1,28 @@
+package bb:signal@0.1.0;
+
+world signal {
+    export adapter;
+}
+
+interface adapter {
+    record decimal {
+        hi: s64,
+        lo: u64,
+        scale: u8,
+    }
+
+    record reading {
+        value: decimal,
+        event-at-ms: u64,
+    }
+
+    variant poll-result {
+        needs(string),
+        reading(reading),
+        nothing,
+    }
+
+    describe: func() -> string;
+    init: func(settings: string) -> result<_, string>;
+    poll: func(now-ms: u64, answers: string) -> result<poll-result, string>;
+}
