@@ -1,0 +1,69 @@
+# Keeps this private copy up to date with the official starter (bulletxyz/bullet-bot-starter).
+# Every Monday (or on a manual run) it copies each tracked upstream branch to `sync/<branch>` and opens a
+# pull request into the same branch here. CI runs on the pull request; merge it when it's green. A
+# conflict shows on the pull request: fix it there or locally (usually Cargo.lock: take upstream's,
+# then `cargo build`).
+#
+# Token: GitHub refuses the default token pushing upstream commits that change files in
+# .github/workflows. Add a fine-grained personal access token for this repo as the secret SYNC_TOKEN,
+# with Contents, Pull requests and Workflows set to read and write. Without it, syncs that don't touch
+# workflow files still work. Pull requests opened with the default token don't start CI; with
+# SYNC_TOKEN they do.
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync ${{ matrix.branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # Upstream branches to follow; each is synced into the branch of the same name here.
+        branch: [main, feat/signals]
+    env:
+      UPSTREAM: https://github.com/bulletxyz/bullet-bot-starter.git
+      BRANCH: ${{ matrix.branch }}
+      GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ matrix.branch }}
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+
+      - name: Copy upstream to sync/<branch> and open a pull request
+        run: |
+          set -euo pipefail
+          if ! git ls-remote --exit-code --heads "$UPSTREAM" "$BRANCH" >/dev/null; then
+            echo "Upstream has no branch $BRANCH any more; nothing to sync."
+            exit 0
+          fi
+          git fetch --no-tags "$UPSTREAM" "refs/heads/$BRANCH:refs/remotes/upstream/$BRANCH"
+          if git merge-base --is-ancestor "upstream/$BRANCH" HEAD; then
+            echo "$BRANCH already has everything from upstream."
+            exit 0
+          fi
+          SYNC="sync/$BRANCH"
+          git push --force origin "refs/remotes/upstream/$BRANCH:refs/heads/$SYNC"
+          if [ -n "$(gh pr list --head "$SYNC" --base "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            echo "The pull request from $SYNC is already open; updated it."
+            exit 0
+          fi
+          NEW="$(git log --oneline "HEAD..upstream/$BRANCH" | head -n 30)"
+          gh pr create --base "$BRANCH" --head "$SYNC" \
+            --title "Sync $BRANCH with the official starter" \
+            --body "$(printf 'New upstream commits on `%s`:\n\n```\n%s\n```\n\nMerge when CI is green. On a Cargo.lock conflict, take upstream'"'"'s and run `cargo build`.' "$BRANCH" "$NEW")"
