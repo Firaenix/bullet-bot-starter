@@ -1,0 +1,26 @@
+[package]
+license.workspace = true
+name = "bb-strategy-spike-fade"
+version = "0.3.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "spike-fade: a ladder anchored to the recent high and low that catches price spikes and exits after a hold"
+
+[lints]
+workspace = true
+
+[lib]
+# cdylib: the wasm32-wasip2 component; rlib: native tests and hosts.
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+bb-strategy-sdk = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+rust_decimal = { workspace = true }
+
+[dev-dependencies]
+bb-strategy-sdk = { workspace = true, features = ["testing"] }

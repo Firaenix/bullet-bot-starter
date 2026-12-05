@@ -184,6 +184,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bb-strategy-spike-fade"
+version = "0.3.0"
+dependencies = [
+ "bb-strategy-sdk",
+ "rust_decimal",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bb-strategy-support"
 version = "0.1.0"
 dependencies = [
