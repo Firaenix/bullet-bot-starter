@@ -22,7 +22,7 @@ fn reads(#[case] status: u16, #[case] body: &str, #[case] expected: Result<Readi
             need, Need::Http(request)
                 if request.method == Method::Get
                     && request.url == "https://api.alternative.me/fng/?limit=1"
-                    && request.auth.is_none()
+                    && request.auth.is_empty()
         ));
         Answer::Http(Ok(HttpResponse { status, body: body.into() }))
     });

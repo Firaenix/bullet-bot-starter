@@ -215,11 +215,7 @@ fn assert_request(request: &HttpRequest, url: &str, header: &str, prefix: &str) 
     assert_eq!(request.url, url);
     assert_eq!(
         request.auth,
-        Some(SecretHeader {
-            secret: "api_key".into(),
-            header: header.into(),
-            prefix: prefix.into(),
-        })
+        [SecretHeader { secret: "api_key".into(), header: header.into(), prefix: prefix.into() }]
     );
     assert!(!request.headers.iter().any(|(name, _)| name.eq_ignore_ascii_case(header)));
 }

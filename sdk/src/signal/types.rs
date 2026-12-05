@@ -39,7 +39,8 @@ pub struct HttpRequest {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Option<String>,
-    pub auth: Option<SecretHeader>,
+    /// Secret headers the bot fills in from the owner's signal secrets, one per secret.
+    pub auth: Vec<SecretHeader>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

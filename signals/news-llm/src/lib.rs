@@ -1,9 +1,12 @@
 //! `news_llm`: today's headlines, scored by a model you choose.
 //!
 //! Each tick: 1. fetch the newest articles matching `query` from GDELT (title, outlet, time; no key),
-//! 2. send them with `prompt` to an OpenAI-compatible chat endpoint (`base_url`, `model`, the
-//! `api_key` secret), 3. read the last line of its reply as a number from `min` to `max`. With no
-//! matching article in the window the reading is 0 (no news) and the model is not called.
+//! 2. send them with `prompt` to an OpenAI-compatible chat endpoint (`base_url`, with or without
+//! its `/v1`; `model`; the `api_key` secret as `Authorization: Bearer` or `x-api-key`), 3. read
+//! the last line of its reply as a number from `min` to `max`. With no matching article in the
+//! window the reading is 0 (no news) and the model is not called. An endpoint behind Cloudflare
+//! Access (`cloudflare_access`) also gets the service token's two headers, from the
+//! `cf_access_client_id` and `cf_access_client_secret` secrets.
 
 use std::fmt::Write as _;
 
@@ -20,6 +23,8 @@ use url::Url;
 
 const GDELT: &str = "api.gdeltproject.org";
 const API_KEY: &str = "api_key";
+const CF_ID: &str = "cf_access_client_id";
+const CF_SECRET: &str = "cf_access_client_secret";
 const DEFAULT_HOURS: u32 = 24;
 const MAX_HOURS: u32 = 72;
 const DEFAULT_ARTICLES: u32 = 30;
@@ -42,7 +47,18 @@ pub struct NewsLlm {
     model: String,
     min: Decimal,
     max: Decimal,
+    key_header: KeyHeader,
+    cloudflare_access: bool,
     stage: Stage,
+}
+
+/// How the endpoint takes its key.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum KeyHeader {
+    #[default]
+    Authorization,
+    XApiKey,
 }
 
 #[derive(Deserialize)]
@@ -58,6 +74,10 @@ struct Settings {
     articles: u32,
     min: Option<Decimal>,
     max: Option<Decimal>,
+    #[serde(default)]
+    key_header: KeyHeader,
+    #[serde(default)]
+    cloudflare_access: bool,
 }
 
 const fn default_hours() -> u32 {
@@ -100,11 +120,15 @@ impl FromSettings for NewsLlm {
         if !endpoint.username().is_empty() || endpoint.password().is_some() {
             return err("base_url must not contain credentials".into());
         }
+        let has_v1 =
+            endpoint.path_segments().and_then(|mut p| p.rfind(|s| !s.is_empty())) == Some("v1");
+        let tail: &[&str] =
+            if has_v1 { &["chat", "completions"] } else { &["v1", "chat", "completions"] };
         endpoint
             .path_segments_mut()
             .map_err(|()| StrategyError("base_url has no endpoint path".into()))?
             .pop_if_empty()
-            .extend(["v1", "chat", "completions"]);
+            .extend(tail);
         Ok(Self {
             query: s.query,
             hours: s.hours,
@@ -114,6 +138,8 @@ impl FromSettings for NewsLlm {
             model: s.model,
             min,
             max,
+            key_header: s.key_header,
+            cloudflare_access: s.cloudflare_access,
             stage: Stage::Headlines,
         })
     }
@@ -152,10 +178,22 @@ impl DescribeSignal for NewsLlm {
                 ),
                 SettingSpec::decimal("min", Decimal::NEGATIVE_ONE, Range::RUNTIME, "Lowest score"),
                 SettingSpec::decimal("max", Decimal::ONE, Range::RUNTIME, "Highest score"),
+                SettingSpec::choice(
+                    "key_header",
+                    &["authorization", "x-api-key"],
+                    0,
+                    "How the endpoint takes api_key: Authorization: Bearer, or x-api-key",
+                ),
+                SettingSpec::flag(
+                    "cloudflare_access",
+                    false,
+                    "The endpoint is behind Cloudflare Access: also send the service token \
+                     (secrets cf_access_client_id and cf_access_client_secret)",
+                ),
             ],
             allowed_hosts: vec![GDELT.into()],
             host_settings: vec!["base_url".into()],
-            secrets: vec![API_KEY.into()],
+            secrets: vec![API_KEY.into(), CF_ID.into(), CF_SECRET.into()],
             default_interval_secs: 3600,
         }
     }
@@ -211,7 +249,7 @@ impl NewsLlm {
             url,
             headers: vec![],
             body: None,
-            auth: None,
+            auth: vec![],
         })])
     }
 
@@ -237,12 +275,25 @@ impl NewsLlm {
             url: self.endpoint.to_string(),
             headers: vec![("content-type".into(), "application/json".into())],
             body: Some(body.to_string()),
-            auth: Some(SecretHeader {
-                secret: API_KEY.into(),
-                header: "authorization".into(),
-                prefix: "Bearer ".into(),
-            }),
+            auth: self.secret_headers(),
         })])
+    }
+
+    fn secret_headers(&self) -> Vec<SecretHeader> {
+        let header = |secret: &str, header: &str, prefix: &str| SecretHeader {
+            secret: secret.into(),
+            header: header.into(),
+            prefix: prefix.into(),
+        };
+        let mut out = vec![match self.key_header {
+            KeyHeader::Authorization => header(API_KEY, "authorization", "Bearer "),
+            KeyHeader::XApiKey => header(API_KEY, "x-api-key", ""),
+        }];
+        if self.cloudflare_access {
+            out.push(header(CF_ID, "cf-access-client-id", ""));
+            out.push(header(CF_SECRET, "cf-access-client-secret", ""));
+        }
+        out
     }
 
     fn score(&self, body: &str) -> Result<Decimal, String> {
