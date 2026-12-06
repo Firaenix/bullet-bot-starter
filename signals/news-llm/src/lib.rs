@@ -1,12 +1,13 @@
-//! `news_llm`: today's headlines, scored by a model you choose.
+//! `news-llm`: today's headlines, scored by a model you choose.
 //!
-//! Each tick: 1. fetch the newest articles matching `query` from GDELT (title, outlet, time; no key),
-//! 2. send them with `prompt` to an OpenAI-compatible chat endpoint (`base_url` on the one model
-//! host this build may call, with or without its `/v1`; `model`; the `api_key` secret as `Authorization: Bearer` or `x-api-key`), 3. read
-//! the last line of its reply as a number from `min` to `max`. With no matching article in the
-//! window the reading is 0 (no news) and the model is not called. An endpoint behind Cloudflare
-//! Access (`cloudflare_access`) also gets the service token's two headers, from the
-//! `cf_access_client_id` and `cf_access_client_secret` secrets.
+//! Each tick: 1. fetch the newest articles matching `query` from GDELT (title, outlet, time; no
+//! key), 2. send them with `prompt` to the hosted OpenAI-compatible model (`base_url` on the one
+//! model host this build may call; `model`; the `api_key` secret, plus the Cloudflare Access
+//! service token when `cloudflare_access`), 3. read the last line of its reply as a number from
+//! `min` to `max`. If the hosted model fails, the same question goes to Anthropic's
+//! `fallback_model` with the `anthropic_key` secret. With no matching article the reading is 0
+//! and no model is called. A tick whose sources all fail gives no reading and the next tick tries
+//! again.
 
 use std::fmt::Write as _;
 
@@ -27,6 +28,9 @@ const MODEL_HOST: &str = "ollama.firaenix.me";
 const DEFAULT_BASE_URL: &str = "https://ollama.firaenix.me/v1";
 const DEFAULT_MODEL: &str = "qwen3.8-flash-next";
 const INTERVAL_SECS: u64 = 3600;
+const ANTHROPIC_HOST: &str = "api.anthropic.com";
+const ANTHROPIC_KEY: &str = "anthropic_key";
+const DEFAULT_FALLBACK_MODEL: &str = "claude-haiku-5-5";
 const API_KEY: &str = "api_key";
 const CF_ID: &str = "cf_access_client_id";
 const CF_SECRET: &str = "cf_access_client_secret";
@@ -40,7 +44,11 @@ const MAX_TITLE_CHARS: usize = 200;
 /// Where a tick is.
 enum Stage {
     Headlines,
-    Model,
+    /// Waiting for the hosted model; the question, kept for the fallback.
+    Model {
+        question: String,
+    },
+    Fallback,
 }
 
 pub struct NewsLlm {
@@ -54,6 +62,7 @@ pub struct NewsLlm {
     max: Decimal,
     key_header: KeyHeader,
     cloudflare_access: bool,
+    fallback_model: Option<String>,
     stage: Stage,
 }
 
@@ -85,6 +94,12 @@ struct Settings {
     key_header: KeyHeader,
     #[serde(default = "yes")]
     cloudflare_access: bool,
+    #[serde(default = "default_fallback_model")]
+    fallback_model: String,
+}
+
+fn default_fallback_model() -> String {
+    DEFAULT_FALLBACK_MODEL.into()
 }
 
 fn default_base_url() -> String {
@@ -160,6 +175,7 @@ impl FromSettings for NewsLlm {
             max,
             key_header: s.key_header,
             cloudflare_access: s.cloudflare_access,
+            fallback_model: Some(s.fallback_model.trim().to_owned()).filter(|m| !m.is_empty()),
             stage: Stage::Headlines,
         })
     }
@@ -214,51 +230,73 @@ impl DescribeSignal for NewsLlm {
                     "The endpoint is behind Cloudflare Access: also send the service token \
                      (secrets cf_access_client_id and cf_access_client_secret)",
                 ),
+                text(
+                    "fallback_model",
+                    DEFAULT_FALLBACK_MODEL,
+                    "Anthropic model asked when the hosted model fails (secret anthropic_key); \
+                     empty for none",
+                ),
             ],
-            allowed_hosts: vec![GDELT.into(), MODEL_HOST.into()],
+            allowed_hosts: vec![GDELT.into(), MODEL_HOST.into(), ANTHROPIC_HOST.into()],
             host_settings: vec![],
-            secrets: vec![API_KEY.into(), CF_ID.into(), CF_SECRET.into()],
+            secrets: vec![API_KEY.into(), CF_ID.into(), CF_SECRET.into(), ANTHROPIC_KEY.into()],
             default_interval_secs: INTERVAL_SECS,
         }
     }
 }
 
 impl SignalSource for NewsLlm {
+    /// A failed source (GDELT throttled, a model down, a key not entered yet) skips this tick
+    /// instead of failing: the bot stops a plugin signal that fails, and the next tick may work.
     fn poll(&mut self, now_ms: u64, answers: &[Answer]) -> Result<Poll, String> {
-        match (answers, &self.stage) {
-            ([], _) => {
-                self.stage = Stage::Headlines;
-                Ok(self.headlines_request())
-            }
+        let reading = |value| Ok(Poll::Reading(Reading { value, event_at_ms: now_ms }));
+        let stage = std::mem::replace(&mut self.stage, Stage::Headlines);
+        match (answers, stage) {
+            ([], _) => Ok(self.headlines_request()),
             ([Answer::Http(result)], Stage::Headlines) => {
-                let response = result.as_ref().map_err(Clone::clone)?;
-                if response.status != 200 {
-                    return Err(format!("GDELT returned HTTP {}", response.status));
-                }
-                let lines = headlines(&response.body)?;
+                let Some(lines) = ok_body(result).and_then(|body| headlines(body).ok()) else {
+                    return Ok(Poll::Nothing);
+                };
                 if lines.is_empty() {
-                    return Ok(Poll::Reading(Reading {
-                        value: Decimal::ZERO,
-                        event_at_ms: now_ms,
-                    }));
+                    return reading(Decimal::ZERO);
                 }
-                self.stage = Stage::Model;
-                Ok(self.model_request(&lines))
+                let question = self.question(&lines);
+                let request = self.model_request(&question);
+                self.stage = Stage::Model { question };
+                Ok(request)
             }
-            ([Answer::Http(result)], Stage::Model) => {
-                let response = result.as_ref().map_err(Clone::clone)?;
-                if response.status != 200 {
-                    let error: Value = serde_json::from_str(&response.body).unwrap_or(Value::Null);
-                    let detail =
-                        error["error"]["message"].as_str().unwrap_or("no provider error message");
-                    return Err(format!("model returned HTTP {}: {detail}", response.status));
+            ([Answer::Http(result)], Stage::Model { question }) => {
+                if let Some(value) = ok_body(result)
+                    .and_then(|body| openai_text(body).ok())
+                    .and_then(|t| self.score(&t).ok())
+                {
+                    return reading(value);
                 }
-                let value = self.score(&response.body)?;
-                Ok(Poll::Reading(Reading { value, event_at_ms: now_ms }))
+                match self.fallback_request(&question) {
+                    Some(request) => {
+                        self.stage = Stage::Fallback;
+                        Ok(request)
+                    }
+                    None => Ok(Poll::Nothing),
+                }
+            }
+            ([Answer::Http(result)], Stage::Fallback) => {
+                match ok_body(result)
+                    .and_then(|body| anthropic_text(body).ok())
+                    .and_then(|t| self.score(&t).ok())
+                {
+                    Some(value) => reading(value),
+                    None => Ok(Poll::Nothing),
+                }
             }
             _ => Err("expected one HTTP answer".into()),
         }
     }
+}
+
+/// The body of a 200 answer.
+fn ok_body(result: &Result<bb_strategy_sdk::signal::HttpResponse, String>) -> Option<&str> {
+    result.as_ref().ok().filter(|r| r.status == 200).map(|r| r.body.as_str())
 }
 
 impl NewsLlm {
@@ -277,21 +315,28 @@ impl NewsLlm {
         })])
     }
 
-    fn model_request(&self, lines: &[String]) -> Poll {
-        let system = format!(
+    fn system(&self) -> String {
+        format!(
             "You score news for a trading bot. Read the headlines and answer the question. End your \
              reply with one line holding only a number from {} to {}.",
             self.min, self.max
-        );
+        )
+    }
+
+    fn question(&self, lines: &[String]) -> String {
         let mut user = format!("{}\n\nHeadlines, newest first:\n", self.prompt);
         for line in lines {
             let _ = writeln!(user, "- {line}");
         }
+        user
+    }
+
+    fn model_request(&self, question: &str) -> Poll {
         let body = json!({
             "model": self.model,
             "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
+                {"role": "system", "content": self.system()},
+                {"role": "user", "content": question},
             ],
         });
         Poll::Need(vec![Need::Http(HttpRequest {
@@ -301,6 +346,30 @@ impl NewsLlm {
             body: Some(body.to_string()),
             auth: self.secret_headers(),
         })])
+    }
+
+    fn fallback_request(&self, question: &str) -> Option<Poll> {
+        let model = self.fallback_model.as_ref()?;
+        let body = json!({
+            "model": model,
+            "max_tokens": 1024,
+            "system": self.system(),
+            "messages": [{"role": "user", "content": question}],
+        });
+        Some(Poll::Need(vec![Need::Http(HttpRequest {
+            method: Method::Post,
+            url: format!("https://{ANTHROPIC_HOST}/v1/messages"),
+            headers: vec![
+                ("content-type".into(), "application/json".into()),
+                ("anthropic-version".into(), "2023-06-01".into()),
+            ],
+            body: Some(body.to_string()),
+            auth: vec![SecretHeader {
+                secret: ANTHROPIC_KEY.into(),
+                header: "x-api-key".into(),
+                prefix: String::new(),
+            }],
+        })]))
     }
 
     fn secret_headers(&self) -> Vec<SecretHeader> {
@@ -320,16 +389,7 @@ impl NewsLlm {
         out
     }
 
-    fn score(&self, body: &str) -> Result<Decimal, String> {
-        let body: Value = serde_json::from_str(body)
-            .map_err(|error| format!("invalid model response: {error}"))?;
-        let choice = &body["choices"][0];
-        match choice["finish_reason"].as_str() {
-            Some("stop") => {}
-            Some(reason) => return Err(format!("model stopped with {reason}")),
-            None => return Err("model response is missing finish_reason".into()),
-        }
-        let text = choice["message"]["content"].as_str().ok_or("model response has no text")?;
+    fn score(&self, text: &str) -> Result<Decimal, String> {
         let line = text
             .lines()
             .rev()
@@ -344,6 +404,38 @@ impl NewsLlm {
                 format!("score must be a number from {} to {}: {excerpt:?}", self.min, self.max)
             })
     }
+}
+
+/// The reply text of a finished OpenAI-compatible chat completion.
+fn openai_text(body: &str) -> Result<String, String> {
+    let body: Value =
+        serde_json::from_str(body).map_err(|error| format!("invalid model response: {error}"))?;
+    let choice = &body["choices"][0];
+    match choice["finish_reason"].as_str() {
+        Some("stop") => {}
+        Some(reason) => return Err(format!("model stopped with {reason}")),
+        None => return Err("model response is missing finish_reason".into()),
+    }
+    choice["message"]["content"].as_str().map(str::to_owned).ok_or_else(|| "no text".into())
+}
+
+/// The reply text of a finished Anthropic message.
+fn anthropic_text(body: &str) -> Result<String, String> {
+    let body: Value =
+        serde_json::from_str(body).map_err(|error| format!("invalid model response: {error}"))?;
+    match body["stop_reason"].as_str() {
+        Some("end_turn" | "stop_sequence") => {}
+        other => return Err(format!("model stopped with {other:?}")),
+    }
+    let text: String = body["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|block| block["type"] == "text")
+        .filter_map(|block| block["text"].as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    if text.is_empty() { Err("no text".into()) } else { Ok(text) }
 }
 
 /// The articles of a GDELT `artlist` answer as one line each: time, title, outlet.
@@ -393,8 +485,8 @@ struct Article {
 
 bb_strategy_sdk::export_signal!(
     NewsLlm,
-    hosts: &[GDELT, MODEL_HOST],
-    secrets: &[API_KEY, CF_ID, CF_SECRET],
+    hosts: &[GDELT, MODEL_HOST, ANTHROPIC_HOST],
+    secrets: &[API_KEY, CF_ID, CF_SECRET, ANTHROPIC_KEY],
     interval: INTERVAL_SECS,
 );
 

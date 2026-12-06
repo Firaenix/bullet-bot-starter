@@ -35,6 +35,22 @@ fn tick(gdelt: &Answer, model: &Answer) -> (Result<Option<Reading>, String>, Vec
     (result, sent)
 }
 
+fn anthropic(text: &str, stop: &str) -> Answer {
+    http(200, &json!({"content":[{"type":"text","text":text}],"stop_reason":stop}).to_string())
+}
+
+/// One tick that answers its requests in order. The requests it sent.
+fn run(settings: &str, answers: &[Answer]) -> (Result<Option<Reading>, String>, Vec<Need>) {
+    let mut source = NewsLlm::from_settings(settings).unwrap();
+    let mut sent = Vec::new();
+    let result = testing::run(&mut source, 7, |need| {
+        let answer = answers[sent.len()].clone();
+        sent.push(need.clone());
+        answer
+    });
+    (result, sent)
+}
+
 #[test]
 fn headlines_go_to_the_model_and_its_last_line_is_the_score() {
     let (result, sent) =
@@ -60,11 +76,8 @@ fn headlines_go_to_the_model_and_its_last_line_is_the_score() {
 
 #[rstest]
 #[case::no_articles(http(200, "{}"), Ok(Some(Decimal::ZERO)))]
-#[case::throttled(http(429, ""), Err("HTTP 429"))]
-#[case::throttled_as_text(
-    http(200, "Please limit requests to one every 5 seconds"),
-    Err("did not answer")
-)]
+#[case::throttled(http(429, ""), Ok(None))]
+#[case::throttled_as_text(http(200, "Please limit requests to one every 5 seconds"), Ok(None))]
 fn gdelt_answers(#[case] gdelt: Answer, #[case] expected: Result<Option<Decimal>, &str>) {
     let (result, sent) = tick(&gdelt, &http(200, &reply("0.9", "stop")));
     match expected {
@@ -77,13 +90,45 @@ fn gdelt_answers(#[case] gdelt: Answer, #[case] expected: Result<Option<Decimal>
 }
 
 #[rstest]
-#[case::out_of_range(http(200, &reply("2", "stop")), "number from -1 to 1")]
-#[case::words(http(200, &reply("bullish", "stop")), "number from -1 to 1")]
-#[case::cut_off(http(200, &reply("0.2", "length")), "stopped with length")]
-#[case::provider_error(http(401, r#"{"error":{"message":"bad key"}}"#), "HTTP 401: bad key")]
-fn model_answers(#[case] model: Answer, #[case] reason: &str) {
-    let (result, _) = tick(&http(200, ARTICLES), &model);
-    assert!(matches!(&result, Err(e) if e.contains(reason)), "{result:?}");
+#[case::out_of_range(http(200, &reply("2", "stop")))]
+#[case::words(http(200, &reply("bullish", "stop")))]
+#[case::cut_off(http(200, &reply("0.2", "length")))]
+#[case::provider_error(http(401, r#"{"error":{"message":"bad key"}}"#))]
+#[case::key_not_entered(Answer::Http(Err("waiting for its API key".into())))]
+fn a_failed_hosted_model_asks_the_fallback(#[case] model: Answer) {
+    let fallback = anthropic("Cautious.\n-0.25", "end_turn");
+    let (result, sent) = run(SETTINGS, &[http(200, ARTICLES), model, fallback]);
+    assert_eq!(result.map(|r| r.map(|r| r.value)), Ok(Some(Decimal::new(-25, 2))));
+    let Need::Http(request) = &sent[2] else { panic!("{sent:?}") };
+    assert_eq!(request.url, "https://api.anthropic.com/v1/messages");
+    assert!(request.headers.contains(&("anthropic-version".into(), "2023-06-01".into())));
+    let auth: Vec<_> = request
+        .auth
+        .iter()
+        .map(|a| (a.secret.as_str(), a.header.as_str(), a.prefix.as_str()))
+        .collect();
+    assert_eq!(auth, [("anthropic_key", "x-api-key", "")]);
+    let body: Value = serde_json::from_str(request.body.as_deref().unwrap()).unwrap();
+    assert_eq!(body["model"], "claude-haiku-5-5");
+    assert!(body["messages"][0]["content"].as_str().unwrap().contains("Nvidia beats estimates"));
+}
+
+#[rstest]
+#[case::fallback_fails(http(529, r#"{"type":"error"}"#))]
+#[case::fallback_cut_off(anthropic("0.1", "max_tokens"))]
+#[case::fallback_key_missing(Answer::Http(Err("waiting for its API key".into())))]
+fn both_models_failing_skips_the_tick(#[case] fallback: Answer) {
+    let (result, sent) = run(SETTINGS, &[http(200, ARTICLES), http(502, ""), fallback]);
+    assert_eq!(result, Ok(None));
+    assert_eq!(sent.len(), 3);
+}
+
+#[test]
+fn without_a_fallback_a_failed_model_skips_the_tick() {
+    let settings = SETTINGS.replace("\"articles\":5", "\"articles\":5,\"fallback_model\":\"\"");
+    let (result, sent) = run(&settings, &[http(200, ARTICLES), http(502, "")]);
+    assert_eq!(result, Ok(None));
+    assert_eq!(sent.len(), 2);
 }
 
 #[rstest]
