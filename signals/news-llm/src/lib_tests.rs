@@ -8,12 +8,17 @@ use super::NewsLlm;
 const SETTINGS: &str = r#"{"query":"nvidia","prompt":"Score Nvidia over the next hours.",
     "base_url":"https://ollama.firaenix.me","model":"qwen-3.8-flash","articles":5,"cloudflare_access":false}"#;
 
-const ARTICLES: &str = r#"{"articles":[
-    {"url":"https://a.example/1","title":"Nvidia beats estimates","seendate":"20261205T101500Z",
-     "domain":"a.example","language":"English","sourcecountry":"US"},
-    {"url":"https://b.example/2","title":"  Chip export rules tighten ","seendate":"20261205T091000Z",
-     "domain":"b.example"}
-]}"#;
+const ARTICLES: &str = r#"<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>
+<title>"nvidia when:24h" - Google News</title>
+<item><title>Nvidia beats estimates - Reuters</title><link>https://news.google.com/x</link>
+<pubDate>Sat, 05 Dec 2026 10:15:00 GMT</pubDate><source url="https://www.reuters.com">Reuters</source></item>
+<item><title>  Chip export rules tighten &amp; Nvidia&#39;s China sales slip </title>
+<pubDate>Sat, 05 Dec 2026 09:10:00 GMT</pubDate><source url="https://b.example">B &amp; Co</source></item>
+<item><title></title></item>
+</channel></rss>"#;
+
+const NO_ITEMS: &str =
+    r#"<?xml version="1.0"?><rss version="2.0"><channel><title>x</title></channel></rss>"#;
 
 fn reply(content: &str, finish: &str) -> String {
     json!({"choices":[{"message":{"role":"assistant","content":content},"finish_reason":finish}]})
@@ -24,7 +29,7 @@ fn http(status: u16, body: &str) -> Answer {
     Answer::Http(Ok(HttpResponse { status, body: body.into() }))
 }
 
-/// One tick: GDELT answers `gdelt`, the model `model`. The requests it sent.
+/// One tick: the news feed answers `gdelt`, the model `model`. The requests it sent.
 fn tick(gdelt: &Answer, model: &Answer) -> (Result<Option<Reading>, String>, Vec<Need>) {
     let mut source = NewsLlm::from_settings(SETTINGS).unwrap();
     let mut sent = Vec::new();
@@ -58,8 +63,10 @@ fn headlines_go_to_the_model_and_its_last_line_is_the_score() {
     assert_eq!(result, Ok(Some(Reading { value: Decimal::new(35, 2), event_at_ms: 7 })));
     let [Need::Http(gdelt), Need::Http(model)] = sent.as_slice() else { panic!("{sent:?}") };
     assert_eq!(gdelt.method, Method::Get);
-    assert!(gdelt.url.starts_with("https://api.gdeltproject.org/api/v2/doc/doc?query=nvidia"));
-    assert!(gdelt.url.contains("mode=artlist") && gdelt.url.contains("maxrecords=5"));
+    assert_eq!(
+        gdelt.url,
+        "https://news.google.com/rss/search?q=nvidia%20when%3A24h&hl=en-US&gl=US&ceid=US:en"
+    );
     assert_eq!(model.url, "https://ollama.firaenix.me/v1/chat/completions");
     let auth: Vec<_> = model
         .auth
@@ -70,14 +77,21 @@ fn headlines_go_to_the_model_and_its_last_line_is_the_score() {
     let body: Value = serde_json::from_str(model.body.as_deref().unwrap()).unwrap();
     assert_eq!(body["model"], "qwen-3.8-flash");
     let user = body["messages"][1]["content"].as_str().unwrap();
-    assert!(user.contains("- 2026-12-05 10:15 UTC Nvidia beats estimates (a.example)"), "{user}");
-    assert!(user.contains("Chip export rules tighten (b.example)"), "{user}");
+    assert!(
+        user.contains("- Sat, 05 Dec 2026 10:15:00 GMT Nvidia beats estimates - Reuters (Reuters)"),
+        "{user}"
+    );
+    assert!(
+        user.contains("Chip export rules tighten & Nvidia's China sales slip (B & Co)"),
+        "{user}"
+    );
+    assert_eq!(user.matches("\n- ").count(), 2, "{user}");
 }
 
 #[rstest]
-#[case::no_articles(http(200, "{}"), Ok(Some(Decimal::ZERO)))]
+#[case::no_articles(http(200, NO_ITEMS), Ok(Some(Decimal::ZERO)))]
 #[case::throttled(http(429, ""), Ok(None))]
-#[case::throttled_as_text(http(200, "Please limit requests to one every 5 seconds"), Ok(None))]
+#[case::not_rss(http(200, "<html>Our systems have detected unusual traffic</html>"), Ok(None))]
 fn gdelt_answers(#[case] gdelt: Answer, #[case] expected: Result<Option<Decimal>, &str>) {
     let (result, sent) = tick(&gdelt, &http(200, &reply("0.9", "stop")));
     match expected {

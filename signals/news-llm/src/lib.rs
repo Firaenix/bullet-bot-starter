@@ -1,7 +1,7 @@
 //! `news-llm`: today's headlines, scored by a model you choose.
 //!
-//! Each tick: 1. fetch the newest articles matching `query` from GDELT (title, outlet, time; no
-//! key), 2. send them with `prompt` to the hosted OpenAI-compatible model (`base_url` on the one
+//! Each tick: 1. fetch the newest headlines matching `query` from Google News RSS (title, outlet,
+//! time; no key), 2. send them with `prompt` to the hosted OpenAI-compatible model (`base_url` on the one
 //! model host this build may call; `model`; the `api_key` secret, plus the Cloudflare Access
 //! service token when `cloudflare_access`), 3. read the last line of its reply as a number from
 //! `min` to `max`. If the hosted model fails, the same question goes to Anthropic's
@@ -22,7 +22,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
 
-const GDELT: &str = "api.gdeltproject.org";
+const NEWS_HOST: &str = "news.google.com";
 /// The model host this build may call; `base_url` must be on it.
 const MODEL_HOST: &str = "ollama.firaenix.me";
 const DEFAULT_BASE_URL: &str = "https://ollama.firaenix.me/v1";
@@ -191,11 +191,11 @@ impl DescribeSignal for NewsLlm {
         };
         SignalDescription {
             summary:
-                "Recent GDELT headlines scored by an OpenAI-compatible model, from -1 to 1 by \
+                "Recent Google News headlines scored by an OpenAI-compatible model, from -1 to 1 by \
                       default"
                     .into(),
             settings: vec![
-                text("query", "nvidia", "GDELT search for the headlines").required(),
+                text("query", "nvidia", "Google News search for the headlines").required(),
                 text("prompt", "", "What to score from the headlines, up to 4000 characters")
                     .required(),
                 text(
@@ -237,7 +237,7 @@ impl DescribeSignal for NewsLlm {
                      empty for none",
                 ),
             ],
-            allowed_hosts: vec![GDELT.into(), MODEL_HOST.into(), ANTHROPIC_HOST.into()],
+            allowed_hosts: vec![NEWS_HOST.into(), MODEL_HOST.into(), ANTHROPIC_HOST.into()],
             host_settings: vec![],
             secrets: vec![API_KEY.into(), CF_ID.into(), CF_SECRET.into(), ANTHROPIC_KEY.into()],
             default_interval_secs: INTERVAL_SECS,
@@ -246,7 +246,7 @@ impl DescribeSignal for NewsLlm {
 }
 
 impl SignalSource for NewsLlm {
-    /// A failed source (GDELT throttled, a model down, a key not entered yet) skips this tick
+    /// A failed source (the news feed refused, a model down, a key not entered yet) skips this tick
     /// instead of failing: the bot stops a plugin signal that fails, and the next tick may work.
     fn poll(&mut self, now_ms: u64, answers: &[Answer]) -> Result<Poll, String> {
         let reading = |value| Ok(Poll::Reading(Reading { value, event_at_ms: now_ms }));
@@ -254,7 +254,9 @@ impl SignalSource for NewsLlm {
         match (answers, stage) {
             ([], _) => Ok(self.headlines_request()),
             ([Answer::Http(result)], Stage::Headlines) => {
-                let Some(lines) = ok_body(result).and_then(|body| headlines(body).ok()) else {
+                let Some(lines) =
+                    ok_body(result).and_then(|body| headlines(body, self.articles as usize).ok())
+                else {
                     return Ok(Poll::Nothing);
                 };
                 if lines.is_empty() {
@@ -301,15 +303,13 @@ fn ok_body(result: &Result<bb_strategy_sdk::signal::HttpResponse, String>) -> Op
 
 impl NewsLlm {
     fn headlines_request(&self) -> Poll {
-        let query = utf8_percent_encode(&self.query, NON_ALPHANUMERIC);
-        let url = format!(
-            "https://{GDELT}/api/v2/doc/doc?query={query}&mode=artlist&format=json&sort=datedesc&maxrecords={}&timespan={}h",
-            self.articles, self.hours
-        );
+        let search = format!("{} when:{}h", self.query, self.hours);
+        let query = utf8_percent_encode(&search, NON_ALPHANUMERIC);
+        let url = format!("https://{NEWS_HOST}/rss/search?q={query}&hl=en-US&gl=US&ceid=US:en");
         Poll::Need(vec![Need::Http(HttpRequest {
             method: Method::Get,
             url,
-            headers: vec![],
+            headers: vec![("user-agent".into(), "Mozilla/5.0 (compatible; bullet-bot)".into())],
             body: None,
             auth: vec![],
         })])
@@ -324,7 +324,7 @@ impl NewsLlm {
     }
 
     fn question(&self, lines: &[String]) -> String {
-        let mut user = format!("{}\n\nHeadlines, newest first:\n", self.prompt);
+        let mut user = format!("{}\n\nRecent headlines:\n", self.prompt);
         for line in lines {
             let _ = writeln!(user, "- {line}");
         }
@@ -438,54 +438,54 @@ fn anthropic_text(body: &str) -> Result<String, String> {
     if text.is_empty() { Err("no text".into()) } else { Ok(text) }
 }
 
-/// The articles of a GDELT `artlist` answer as one line each: time, title, outlet.
-fn headlines(body: &str) -> Result<Vec<String>, String> {
-    let trimmed = body.trim();
-    // GDELT answers an empty search with `{}` and a throttled one with plain text.
-    if trimmed.is_empty() || trimmed == "{}" {
-        return Ok(Vec::new());
+/// The newest `limit` items of a Google News RSS answer as one line each: time, title, outlet.
+fn headlines(body: &str, limit: usize) -> Result<Vec<String>, String> {
+    if !body.contains("<rss") {
+        let excerpt: String = body.trim().chars().take(80).collect();
+        return Err(format!("the news feed did not answer with RSS: {excerpt:?}"));
     }
-    let payload: ArtList = serde_json::from_str(trimmed).map_err(|_| {
-        let excerpt: String = trimmed.chars().take(80).collect();
-        format!("GDELT did not answer with articles: {excerpt:?}")
-    })?;
-    Ok(payload
-        .articles
-        .into_iter()
-        .filter(|a| !a.title.trim().is_empty())
-        .map(|a| {
-            let title: String = a.title.trim().chars().take(MAX_TITLE_CHARS).collect();
-            let part = |r: std::ops::Range<usize>| a.seendate.get(r);
-            let when = match (part(0..4), part(4..6), part(6..8), part(9..11), part(11..13)) {
-                (Some(y), Some(m), Some(d), Some(h), Some(mi)) => {
-                    format!("{y}-{m}-{d} {h}:{mi} UTC ")
-                }
-                _ => String::new(),
-            };
-            format!("{when}{title} ({})", a.domain)
+    Ok(body
+        .split("<item>")
+        .skip(1)
+        .filter_map(|item| {
+            let title: String =
+                unescape(tag(item, "title")?).trim().chars().take(MAX_TITLE_CHARS).collect();
+            if title.is_empty() {
+                return None;
+            }
+            let when = tag(item, "pubDate").map(|d| format!("{} ", d.trim())).unwrap_or_default();
+            let source = tag(item, "source")
+                .map(|s| format!(" ({})", unescape(s).trim()))
+                .unwrap_or_default();
+            Some(format!("{when}{title}{source}"))
         })
+        .take(limit)
         .collect())
 }
 
-#[derive(Deserialize)]
-struct ArtList {
-    #[serde(default)]
-    articles: Vec<Article>,
+/// The text inside the first `<name ...>...</name>` of `xml`, CDATA unwrapped.
+fn tag<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
+    let open = xml.find(&format!("<{name}"))?;
+    let after = xml.get(open..)?;
+    let start = after.find('>')?.checked_add(1)?;
+    let rest = after.get(start..)?;
+    let text = rest.get(..rest.find(&format!("</{name}>"))?)?;
+    Some(text.strip_prefix("<![CDATA[").and_then(|t| t.strip_suffix("]]>")).unwrap_or(text))
 }
 
-#[derive(Deserialize)]
-struct Article {
-    #[serde(default)]
-    title: String,
-    #[serde(default)]
-    domain: String,
-    #[serde(default)]
-    seendate: String,
+fn unescape(text: &str) -> String {
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
 }
 
 bb_strategy_sdk::export_signal!(
     NewsLlm,
-    hosts: &[GDELT, MODEL_HOST, ANTHROPIC_HOST],
+    hosts: &[NEWS_HOST, MODEL_HOST, ANTHROPIC_HOST],
     secrets: &[API_KEY, CF_ID, CF_SECRET, ANTHROPIC_KEY],
     interval: INTERVAL_SECS,
 );
